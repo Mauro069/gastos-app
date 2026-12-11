@@ -16,7 +16,6 @@ import {
   ArrowUpRight,
   Search,
   Receipt,
-  RefreshCw,
   ChevronDown,
 } from "lucide-react";
 import { GastosTable, Landing, ImportModal, AppShell, MonthPicker } from "@/components";
@@ -384,7 +383,6 @@ export default function App() {
     [gastosFijosDelMes, usdRates],
   );
 
-  const pctFijosDeTotales = totalMes > 0 ? (totalFijosMes / totalMes) * 100 : 0;
 
   // Desglose del mes por tipo: fijo / necesario / prescindible (sin inversiones)
   const desgloseTipos = useMemo(() => {
@@ -771,126 +769,102 @@ export default function App() {
                 </button>
               );
             })()}
-            {/* ── Desglose por tipo de gasto ── */}
+            {/* ── Desglose por tipo de gasto (Fijos se despliega) ── */}
             {totalMes > 0 && (
-              <div
-                className="rounded-xl"
-                style={{ background: "var(--surface)", border: "1px solid var(--line)", padding: "14px 16px" }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                  <span style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                    Tipo de gasto
-                  </span>
-                  <span style={{ fontSize: 11, color: "var(--ink-3)" }}>sin inversiones</span>
-                </div>
-                <div style={{ display: "flex", height: 6, borderRadius: 99, overflow: "hidden", background: "var(--surface-alt)", marginBottom: 12 }}>
-                  {desgloseTipos.map((d) => (
-                    <div key={d.tipo} style={{ width: `${d.pct}%`, background: TIPO_GASTO_COLOR[d.tipo] }} />
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {desgloseTipos.map((d) => (
-                    <div key={d.tipo}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                        <span style={{ width: 7, height: 7, borderRadius: 99, background: TIPO_GASTO_COLOR[d.tipo] }} />
-                        <span style={{ fontSize: 12, color: "var(--ink-2)" }}>{TIPO_GASTO_LABEL[d.tipo]}</span>
-                      </div>
-                      <p className="num" style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)" }}>{fmtArs(d.total)}</p>
-                      <p className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>
-                        {currentRate ? `${fmtUsd(d.total / currentRate)} · ` : ""}{d.pct.toFixed(0)}%
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* ── Gastos fijos del mes ── */}
-            {gastosFijosDelMes.length > 0 && (
               <div
                 className="rounded-xl overflow-hidden"
                 style={{ background: "var(--surface)", border: "1px solid var(--line)" }}
               >
-                {/* Header — always visible, click to expand */}
-                <button
-                  onClick={() => setShowFijos((v) => !v)}
-                  className="w-full flex items-center justify-between px-4 py-3 transition-colors"
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    borderBottom: showFijos ? "1px solid var(--line)" : "none",
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                >
-                  <div className="flex items-center gap-2">
-                    <RefreshCw size={13} style={{ color: "var(--accent)", flexShrink: 0 }} />
-                    <span className="text-sm font-medium" style={{ color: "var(--ink)" }}>
-                      Gastos fijos
+                <div style={{ padding: "14px 16px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                    <span style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                      Tipo de gasto <span style={{ textTransform: "none", letterSpacing: 0 }}>· sin inversiones</span>
                     </span>
-                    <span className="num text-xs" style={{ color: "var(--ink-3)" }}>
-                      {MONTH_FULL[selectedMonth]}
-                    </span>
+                    {(() => {
+                      const esenciales = desgloseTipos
+                        .filter((d) => d.tipo !== "prescindible")
+                        .reduce((acc, d) => ({ total: acc.total + d.total, pct: acc.pct + d.pct }), { total: 0, pct: 0 });
+                      return (
+                        <span style={{ fontSize: 12, color: "var(--ink-2)" }}>
+                          Fijos + necesarios{" "}
+                          <span className="num" style={{ fontWeight: 600, color: "var(--ink)" }}>
+                            {currentRate ? fmtUsd(esenciales.total / currentRate) : fmtArs(esenciales.total)} · {esenciales.pct.toFixed(0)}%
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs" style={{ color: "var(--ink-3)" }}>
-                      {gastosFijosDelMes.length} {gastosFijosDelMes.length === 1 ? "gasto" : "gastos"} · {pctFijosDeTotales.toFixed(0)}% del total
-                    </span>
-                    <span className="num text-sm font-semibold" style={{ color: "var(--accent)" }}>
-                      {fmtArs(totalFijosMes)}
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      style={{
-                        color: "var(--ink-3)",
-                        transform: showFijos ? "rotate(180deg)" : "rotate(0deg)",
-                        transition: "transform 0.2s",
-                        flexShrink: 0,
-                      }}
-                    />
+                  <div style={{ display: "flex", height: 6, borderRadius: 99, overflow: "hidden", background: "var(--surface-alt)", marginBottom: 12 }}>
+                    {desgloseTipos.map((d) => (
+                      <div key={d.tipo} style={{ width: `${d.pct}%`, background: TIPO_GASTO_COLOR[d.tipo] }} />
+                    ))}
                   </div>
-                </button>
+                  <div className="grid grid-cols-3 gap-3">
+                    {desgloseTipos.map((d) => {
+                      const expandible = d.tipo === "fijo" && gastosFijosDelMes.length > 0;
+                      return (
+                        <div
+                          key={d.tipo}
+                          onClick={expandible ? () => setShowFijos((v) => !v) : undefined}
+                          role={expandible ? "button" : undefined}
+                          title={expandible ? "Ver gastos fijos" : undefined}
+                          style={{ cursor: expandible ? "pointer" : "default" }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                            <span style={{ width: 7, height: 7, borderRadius: 99, background: TIPO_GASTO_COLOR[d.tipo] }} />
+                            <span style={{ fontSize: 12, color: "var(--ink-2)" }}>{TIPO_GASTO_LABEL[d.tipo]}</span>
+                            {expandible && (
+                              <>
+                                <span className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>· {gastosFijosDelMes.length}</span>
+                                <ChevronDown
+                                  size={13}
+                                  style={{
+                                    color: "var(--ink-3)",
+                                    transform: showFijos ? "rotate(180deg)" : "rotate(0deg)",
+                                    transition: "transform 0.2s",
+                                  }}
+                                />
+                              </>
+                            )}
+                          </div>
+                          <p className="num" style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)" }}>{fmtArs(d.total)}</p>
+                          <p className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>
+                            {currentRate ? `${fmtUsd(d.total / currentRate)} · ` : ""}{d.pct.toFixed(0)}%
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                {showFijos && (
-                  <>
-                    <div className="px-4 py-3 flex flex-col gap-2">
-                      {gastosFijosDelMes
-                        .sort((a, b) => Number(b.cantidad) - Number(a.cantidad))
-                        .map((g) => {
-                          const arsVal = toARS(g, usdRates);
-                          const pct = totalFijosMes > 0 ? (arsVal / totalFijosMes) * 100 : 0;
-                          return (
-                            <div key={g.id} className="flex items-center gap-3">
-                              <span className="text-xs truncate flex-1" style={{ color: "var(--ink-2)" }}>
-                                {g.nota || g.concepto}
-                              </span>
-                              <div
-                                className="rounded-full overflow-hidden"
-                                style={{ width: 60, height: 3, background: "var(--surface-alt)", flexShrink: 0 }}
-                              >
-                                <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)", opacity: 0.6, borderRadius: 99 }} />
-                              </div>
-                              <span className="num text-xs font-medium text-right" style={{ color: "var(--ink)", minWidth: 80 }}>
-                                {g.moneda === "USD"
-                                  ? <>{fmtArs(arsVal)} <span style={{ color: "#3B82F6", fontSize: 10 }}>US${Number(g.cantidad).toFixed(2)}</span></>
-                                  : fmtArs(arsVal)
-                                }
-                              </span>
+                {showFijos && gastosFijosDelMes.length > 0 && (
+                  <div className="px-4 py-3 flex flex-col gap-2" style={{ borderTop: "1px solid var(--line)" }}>
+                    {[...gastosFijosDelMes]
+                      .sort((a, b) => toARS(b, usdRates) - toARS(a, usdRates))
+                      .map((g) => {
+                        const arsVal = toARS(g, usdRates);
+                        const pct = totalFijosMes > 0 ? (arsVal / totalFijosMes) * 100 : 0;
+                        return (
+                          <div key={g.id} className="flex items-center gap-3">
+                            <span className="text-xs truncate flex-1" style={{ color: "var(--ink-2)" }}>
+                              {g.nota || g.concepto}
+                            </span>
+                            <div
+                              className="rounded-full overflow-hidden"
+                              style={{ width: 60, height: 3, background: "var(--surface-alt)", flexShrink: 0 }}
+                            >
+                              <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)", opacity: 0.6, borderRadius: 99 }} />
                             </div>
-                          );
-                        })}
-                    </div>
-                    <div
-                      className="flex items-center justify-between px-4 py-2.5"
-                      style={{ borderTop: "1px solid var(--line)", background: "var(--surface-alt)" }}
-                    >
-                      <span className="text-[11px] uppercase tracking-wider" style={{ color: "var(--ink-3)" }}>
-                        Comprometido este mes
-                      </span>
-                      <span className="num text-sm font-bold" style={{ color: "var(--accent)" }}>
-                        {fmtArs(totalFijosMes)}
-                      </span>
-                    </div>
-                  </>
+                            <span className="num text-xs font-medium text-right" style={{ color: "var(--ink)", minWidth: 80 }}>
+                              {g.moneda === "USD"
+                                ? <>{fmtArs(arsVal)} <span style={{ color: "#3B82F6", fontSize: 10 }}>US${Number(g.cantidad).toFixed(2)}</span></>
+                                : fmtArs(arsVal)
+                              }
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
                 )}
               </div>
             )}
