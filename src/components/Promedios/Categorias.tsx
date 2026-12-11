@@ -450,7 +450,7 @@ export default function CategoriasTab({ selectedYear, usdRates, currency }: Prop
                 </div>
               ) : (
                 <div style={{ minWidth: 160 + columnas.length * 68 }}>
-                  <div className="grid px-5 py-2 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, 1fr)) 90px`, borderBottom: '1px solid var(--line)' }}>
+                  <div className="grid px-5 py-2 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, ${columnas.length <= 4 ? 130 : 1000}px)) 90px`, borderBottom: '1px solid var(--line)' }}>
                     <Th k="nombre" label="Categoría" align="left" />
                     {columnas.map(c => (
                       <span key={c.key} className="text-[10px] uppercase tracking-widest text-right" style={{ color: 'var(--ink-3)' }}>{c.label}</span>
@@ -460,7 +460,7 @@ export default function CategoriasTab({ selectedYear, usdRates, currency }: Prop
                   {filasVisibles.map(f => {
                     const color = getChipHex(f.name, 'concepto', settings)
                     return (
-                      <div key={f.name} className="grid items-center px-5 py-1.5 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, 1fr)) 90px`, borderBottom: '1px solid var(--line)' }}>
+                      <div key={f.name} className="grid items-center px-5 py-1.5 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, ${columnas.length <= 4 ? 130 : 1000}px)) 90px`, borderBottom: '1px solid var(--line)' }}>
                         <span className="flex items-center gap-2 text-sm min-w-0" style={{ color: 'var(--ink-2)' }}>
                           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
                           <span className="truncate">{f.name}</span>
@@ -481,7 +481,7 @@ export default function CategoriasTab({ selectedYear, usdRates, currency }: Prop
                       </div>
                     )
                   })}
-                  <div className="grid items-center px-5 py-2.5 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, 1fr)) 90px`, background: 'var(--surface-alt)' }}>
+                  <div className="grid items-center px-5 py-2.5 gap-1" style={{ gridTemplateColumns: `140px repeat(${columnas.length}, minmax(60px, ${columnas.length <= 4 ? 130 : 1000}px)) 90px`, background: 'var(--surface-alt)' }}>
                     <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--ink-3)' }}>Total</span>
                     {columnas.map((c, i) => {
                       const t = filasVisibles.reduce((a, f) => a + f.porColumna[i], 0)
