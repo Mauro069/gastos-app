@@ -265,7 +265,7 @@ export default function App() {
   const [showAddGasto, setShowAddGasto] = useState(false);
   const [showAllRows, setShowAllRows] = useState(true);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [showFijos, setShowFijos] = useState(false);
+  const [tipoAbierto, setTipoAbierto] = useState<TipoGasto | null>(null);
   const CATEGORIES_PREVIEW = 3;
 
   // Keyboard shortcuts
@@ -373,28 +373,24 @@ export default function App() {
     [gastosDelMes, usdRates],
   );
 
-  const gastosFijosDelMes = useMemo(
-    () => gastosDelMes.filter((g) => g.fijo),
-    [gastosDelMes],
-  );
-
-  const totalFijosMes = useMemo(
-    () => gastosFijosDelMes.reduce((acc, g) => acc + toARS(g, usdRates), 0),
-    [gastosFijosDelMes, usdRates],
-  );
 
 
   // Desglose del mes por tipo: fijo / necesario / prescindible (sin inversiones)
   const desgloseTipos = useMemo(() => {
     const totals: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 };
+    const items: Record<TipoGasto, { g: (typeof gastosDelMes)[number]; ars: number }[]> = { fijo: [], necesario: [], prescindible: [] };
     for (const g of gastosDelMes) {
       if (!esGastoReal(g)) continue;
-      totals[tipoDeGasto(g)] += toARS(g, usdRates);
+      const ars = toARS(g, usdRates);
+      const tipo = tipoDeGasto(g);
+      totals[tipo] += ars;
+      items[tipo].push({ g, ars });
     }
     return (["fijo", "necesario", "prescindible"] as TipoGasto[]).map((tipo) => ({
       tipo,
       total: totals[tipo],
       pct: totalMes > 0 ? (totals[tipo] / totalMes) * 100 : 0,
+      items: items[tipo].sort((a, b) => b.ars - a.ars),
     }));
   }, [gastosDelMes, usdRates, totalMes]);
 
@@ -801,13 +797,14 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {desgloseTipos.map((d) => {
-                      const expandible = d.tipo === "fijo" && gastosFijosDelMes.length > 0;
+                      const expandible = d.items.length > 0;
+                      const abierto = tipoAbierto === d.tipo;
                       return (
                         <div
                           key={d.tipo}
-                          onClick={expandible ? () => setShowFijos((v) => !v) : undefined}
+                          onClick={expandible ? () => setTipoAbierto(abierto ? null : d.tipo) : undefined}
                           role={expandible ? "button" : undefined}
-                          title={expandible ? "Ver gastos fijos" : undefined}
+                          title={expandible ? `Ver gastos ${TIPO_GASTO_LABEL[d.tipo].toLowerCase()}` : undefined}
                           style={{ cursor: expandible ? "pointer" : "default" }}
                         >
                           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
@@ -815,12 +812,12 @@ export default function App() {
                             <span style={{ fontSize: 12, color: "var(--ink-2)" }}>{TIPO_GASTO_LABEL[d.tipo]}</span>
                             {expandible && (
                               <>
-                                <span className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>· {gastosFijosDelMes.length}</span>
+                                <span className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>· {d.items.length}</span>
                                 <ChevronDown
                                   size={13}
                                   style={{
                                     color: "var(--ink-3)",
-                                    transform: showFijos ? "rotate(180deg)" : "rotate(0deg)",
+                                    transform: abierto ? "rotate(180deg)" : "rotate(0deg)",
                                     transition: "transform 0.2s",
                                   }}
                                 />
@@ -837,35 +834,40 @@ export default function App() {
                   </div>
                 </div>
 
-                {showFijos && gastosFijosDelMes.length > 0 && (
-                  <div className="px-4 py-3 flex flex-col gap-2" style={{ borderTop: "1px solid var(--line)" }}>
-                    {[...gastosFijosDelMes]
-                      .sort((a, b) => toARS(b, usdRates) - toARS(a, usdRates))
-                      .map((g) => {
-                        const arsVal = toARS(g, usdRates);
-                        const pct = totalFijosMes > 0 ? (arsVal / totalFijosMes) * 100 : 0;
+                {(() => {
+                  const abierto = desgloseTipos.find((d) => d.tipo === tipoAbierto);
+                  if (!abierto || abierto.items.length === 0) return null;
+                  const color = TIPO_GASTO_COLOR[abierto.tipo];
+                  return (
+                    <div className="px-4 py-3 flex flex-col gap-2" style={{ borderTop: "1px solid var(--line)" }}>
+                      {abierto.items.map(({ g, ars }) => {
+                        const pct = abierto.total > 0 ? (ars / abierto.total) * 100 : 0;
                         return (
                           <div key={g.id} className="flex items-center gap-3">
                             <span className="text-xs truncate flex-1" style={{ color: "var(--ink-2)" }}>
                               {g.nota || g.concepto}
+                              {g.nota && (
+                                <span style={{ color: "var(--ink-3)", marginLeft: 6 }}>· {g.concepto}</span>
+                              )}
                             </span>
                             <div
                               className="rounded-full overflow-hidden"
                               style={{ width: 60, height: 3, background: "var(--surface-alt)", flexShrink: 0 }}
                             >
-                              <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)", opacity: 0.6, borderRadius: 99 }} />
+                              <div style={{ width: `${pct}%`, height: "100%", background: color, opacity: 0.7, borderRadius: 99 }} />
                             </div>
                             <span className="num text-xs font-medium text-right" style={{ color: "var(--ink)", minWidth: 80 }}>
                               {g.moneda === "USD"
-                                ? <>{fmtArs(arsVal)} <span style={{ color: "#3B82F6", fontSize: 10 }}>US${Number(g.cantidad).toFixed(2)}</span></>
-                                : fmtArs(arsVal)
+                                ? <>{fmtArs(ars)} <span style={{ color: "#3B82F6", fontSize: 10 }}>US${Number(g.cantidad).toFixed(2)}</span></>
+                                : fmtArs(ars)
                               }
                             </span>
                           </div>
                         );
                       })}
-                  </div>
-                )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
