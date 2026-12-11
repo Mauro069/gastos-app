@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, X, Trash2, Pencil, RefreshCw, Loader2, ChevronDown, Check } from "lucide-react";
 import { getChipHex } from "@/utils/chipColor";
+import { esInversion, necesidadDe } from "@/utils/gastos";
 import { toARS } from "@/utils/currency";
 import GastoModal from "../GastoModal";
 import {
@@ -120,6 +121,19 @@ export default function GastosTable({
       setSelectedIds(new Set());
     },
   });
+
+  const [togglingNecId, setTogglingNecId] = useState<string | null>(null);
+  const toggleNecesidad = async (g: Gasto) => {
+    if (togglingNecId) return;
+    setTogglingNecId(g.id);
+    try {
+      const actual = necesidadDe(g);
+      await updateGasto(g.id, { ...g, necesidad: actual === "necesario" ? "prescindible" : "necesario" });
+      queryClient.invalidateQueries({ queryKey });
+    } finally {
+      setTogglingNecId(null);
+    }
+  };
 
   const toggleFijoSingle = async (g: Gasto) => {
     if (togglingFijoId) return;
@@ -461,13 +475,14 @@ export default function GastosTable({
         style={{
           color: "var(--ink-3)",
           borderBottom: "1px solid var(--line)",
-          gridTemplateColumns: "60px 1fr 140px 110px 100px 90px",
+          gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 96px",
         }}
       >
         <span>Fecha</span>
         <span>Descripción</span>
         <span className="hidden sm:block">Categoría</span>
         <span className="hidden sm:block">Forma</span>
+        <span className="hidden sm:block">Tipo</span>
         <span className="text-right">Importe</span>
         <span />
       </div>
@@ -541,7 +556,7 @@ export default function GastosTable({
                       onClick={!demo ? () => toggleRow(g.id) : undefined}
                       className="group grid items-center px-4 py-3 transition-colors"
                       style={{
-                        gridTemplateColumns: "60px 1fr 140px 110px 100px 80px",
+                        gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 96px",
                         borderBottom: "1px solid var(--line)",
                         background: isSelected
                           ? "var(--accent-soft)"
@@ -597,7 +612,7 @@ export default function GastosTable({
                       {/* Concepto — muted tag using category color */}
                       <div className="hidden sm:flex items-center min-w-0">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium truncate max-w-[130px]"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium truncate max-w-[145px]"
                           style={{
                             background: `${conceptoColor}18`,
                             color: conceptoColor,
@@ -615,7 +630,7 @@ export default function GastosTable({
                       {/* Forma — muted tag using forma color */}
                       <div className="hidden sm:flex items-center min-w-0">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium truncate max-w-[100px]"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium truncate max-w-[135px]"
                           style={{
                             background: `${formaColor}18`,
                             color: formaColor,
@@ -628,6 +643,38 @@ export default function GastosTable({
                           />
                           {g.forma}
                         </span>
+                      </div>
+
+                      {/* Tipo: necesario / prescindible (click para cambiar) */}
+                      <div className="hidden sm:flex items-center min-w-0" onClick={(e) => e.stopPropagation()}>
+                        {g.fijo ? (
+                          <span className="text-xs" style={{ color: "var(--ink-3)" }}>Fijo</span>
+                        ) : esInversion(g) ? (
+                          <span className="text-xs" style={{ color: "var(--ink-3)" }}>Inversión</span>
+                        ) : (() => {
+                          const nec = necesidadDe(g) === "necesario";
+                          const color = nec ? "#60A5FA" : "var(--warn)";
+                          return (
+                            <button
+                              onClick={demo ? undefined : () => toggleNecesidad(g)}
+                              disabled={demo || togglingNecId === g.id}
+                              title={nec ? "Marcar como prescindible" : "Marcar como necesario"}
+                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium"
+                              style={{
+                                background: nec ? "rgba(96,165,250,0.10)" : "rgba(224,180,100,0.10)",
+                                color,
+                                border: `1px solid ${nec ? "rgba(96,165,250,0.3)" : "rgba(224,180,100,0.3)"}`,
+                                cursor: demo ? "default" : "pointer",
+                                opacity: togglingNecId === g.id ? 0.5 : 1,
+                              }}
+                            >
+                              {togglingNecId === g.id
+                                ? <Loader2 size={10} className="animate-spin" />
+                                : <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />}
+                              {nec ? "Necesario" : "Prescindible"}
+                            </button>
+                          );
+                        })()}
                       </div>
 
                       {/* Amount */}
