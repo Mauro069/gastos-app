@@ -9,6 +9,7 @@ import {
   Plus,
   TrendingUp,
   LineChart,
+  CreditCard,
 } from 'lucide-react'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
@@ -22,6 +23,7 @@ const NAV_GROUPS = [
       { id: '/ingresos',  label: 'Ingresos',    Icon: DollarSign,      key: 'I' },
       { id: '/activos',   label: 'Activos',     Icon: Wallet,          key: 'A' },
       { id: '/inversiones', label: 'Inversiones', Icon: LineChart,     key: 'V' },
+      { id: '/creditos', label: 'Créditos', Icon: CreditCard, key: 'K' },
     ],
   },
   {

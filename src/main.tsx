@@ -8,6 +8,7 @@ import PromediosPage from "./pages/PromediosPage";
 import IngresosPage from "./pages/IngresosPage";
 import ActivosPage from "./pages/ActivosPage";
 import InversionesPage from "./pages/InversionesPage";
+import CreditosPage from "./pages/CreditosPage";
 import RangePage from "./pages/RangePage";
 import ProfilePage from "./pages/ProfilePage";
 import PresupuestoPage from "./pages/PresupuestoPage";
@@ -40,6 +41,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/ingresos" element={<IngresosPage />} />
               <Route path="/activos" element={<ActivosPage />} />
               <Route path="/inversiones" element={<InversionesPage />} />
+              <Route path="/creditos" element={<CreditosPage />} />
               <Route path="/historial" element={<RangePage />} />
               <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/presupuesto" element={<PresupuestoPage />} />
