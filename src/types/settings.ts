@@ -23,5 +23,6 @@ export interface UserSettingsContextValue {
   updateConceptoColor: (name: string, color: string) => Promise<void>
   updateNecesidadConcepto: (concepto: string, necesidad: 'necesario' | 'prescindible') => Promise<void>
   updateObjetivoTipo: (tipo: 'fijo' | 'necesario' | 'prescindible', usd: number | null) => Promise<void>
+  updateTiposInversion: (tipos: { nombre: string; palabras: string[] }[] | null) => Promise<void>
   loading: boolean
 }

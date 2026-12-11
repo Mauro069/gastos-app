@@ -1,17 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, Cell, ReferenceLine,
 } from "recharts";
-import { Loader2, LineChart as LineChartIcon } from "lucide-react";
+import { Loader2, LineChart as LineChartIcon, Settings2, Plus, Trash2, RotateCcw } from "lucide-react";
 import { AppShell, YearPicker } from "@/components";
 import { fetchAportesInversion, fetchActivoCuentas, fetchActivoSnapshots, fetchUsdRates } from "@/api";
 import { useAuth, useUserSettings } from "@/contexts";
 import { useYearParam } from "@/hooks";
 import { toARS } from "@/utils/currency";
-import { tiposInversion, tipoDeInversion, TIPO_INVERSION_OTRO } from "@/utils/inversiones";
+import { tiposInversion, tipoDeInversion, TIPO_INVERSION_OTRO, TIPOS_INVERSION_SUGERIDOS, type TipoInversion } from "@/utils/inversiones";
 import { MONTH_FULL, fmtUSD, fmtShortUSD, getRateForMonth } from "@/components/Promedios/utils";
 import type { UsdRates, ActivoCuenta, ActivoItem } from "@/types";
 
@@ -45,7 +45,10 @@ function CardHead({ children }: { children: React.ReactNode }) {
 export default function InversionesPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const { settings } = useUserSettings();
+  const { settings, updateTiposInversion } = useUserSettings();
+  const [editando, setEditando] = useState(false);
+  const [borrador, setBorrador] = useState<{ nombre: string; palabras: string }[]>([]);
+  const [guardando, setGuardando] = useState(false);
   const { selectedYear, setYear } = useYearParam();
 
   const { data: aportes = [], isLoading: l1 } = useQuery({
@@ -170,6 +173,22 @@ export default function InversionesPage() {
     rendimiento: Number(f.rendimiento.toFixed(2)),
   }));
 
+  const abrirEditor = () => {
+    setBorrador(tipos.map((t: TipoInversion) => ({ nombre: t.nombre, palabras: t.palabras.join(", ") })));
+    setEditando(true);
+  };
+  const guardarEditor = async () => {
+    setGuardando(true);
+    try {
+      await updateTiposInversion(
+        borrador.map((b) => ({ nombre: b.nombre, palabras: b.palabras.split(",") })),
+      );
+      setEditando(false);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
@@ -219,6 +238,13 @@ export default function InversionesPage() {
         <LineChartIcon className="w-4 h-4 hidden sm:block" style={{ color: "var(--accent)" }} />
         <h1 className="text-sm font-semibold hidden sm:block" style={{ color: "var(--ink)" }}>Inversiones</h1>
         <div className="flex-1" />
+        <button
+          onClick={abrirEditor}
+          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg"
+          style={{ color: "var(--ink-2)", border: "1px solid var(--line)" }}
+        >
+          <Settings2 className="w-3.5 h-3.5" /> Tipos
+        </button>
         <YearPicker year={selectedYear} onChange={setYear} />
       </header>
 
@@ -243,6 +269,70 @@ export default function InversionesPage() {
           </div>
         ) : (
           <div className="p-4 lg:p-5 space-y-4">
+            {editando && (
+              <div style={card}>
+                <CardHead>Tipos de inversión y palabras clave</CardHead>
+                <div className="px-5 py-4 space-y-2">
+                  <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+                    Cada aporte se clasifica según las palabras que aparecen en su nota (separadas por coma). Gana el primer tipo de la lista que coincida; lo que no coincide va a "{TIPO_INVERSION_OTRO}".
+                  </p>
+                  {borrador.map((b, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <input
+                        value={b.nombre}
+                        onChange={(e) => setBorrador(borrador.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)))}
+                        placeholder="Nombre"
+                        className="text-sm px-2.5 py-1.5 rounded-lg w-32 flex-shrink-0"
+                        style={{ background: "var(--surface-alt)", border: "1px solid var(--line)", color: "var(--ink)" }}
+                      />
+                      <input
+                        value={b.palabras}
+                        onChange={(e) => setBorrador(borrador.map((x, j) => (j === i ? { ...x, palabras: e.target.value } : x)))}
+                        placeholder="etf, spy, qqq"
+                        className="text-sm px-2.5 py-1.5 rounded-lg flex-1 min-w-0"
+                        style={{ background: "var(--surface-alt)", border: "1px solid var(--line)", color: "var(--ink)" }}
+                      />
+                      <button
+                        onClick={() => setBorrador(borrador.filter((_, j) => j !== i))}
+                        className="p-1.5 rounded-lg"
+                        style={{ color: "var(--ink-3)" }}
+                        aria-label="Quitar tipo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-2 pt-2">
+                    <button
+                      onClick={() => setBorrador([...borrador, { nombre: "", palabras: "" }])}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg"
+                      style={{ color: "var(--ink-2)", border: "1px solid var(--line)" }}
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Agregar tipo
+                    </button>
+                    <button
+                      onClick={() => setBorrador(TIPOS_INVERSION_SUGERIDOS.map((t) => ({ nombre: t.nombre, palabras: t.palabras.join(", ") })))}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg"
+                      style={{ color: "var(--ink-3)" }}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Restaurar sugeridos
+                    </button>
+                    <div className="flex-1" />
+                    <button onClick={() => setEditando(false)} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: "var(--ink-3)" }}>
+                      Cancelar
+                    </button>
+                    <button
+                      onClick={guardarEditor}
+                      disabled={guardando}
+                      className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                      style={{ background: "var(--accent)", color: "var(--bg)", opacity: guardando ? 0.6 : 1 }}
+                    >
+                      {guardando ? "Guardando…" : "Guardar"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
             {/* Aportes por mes y por tipo */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2" style={card}>
@@ -291,7 +381,7 @@ export default function InversionesPage() {
                   ))
                 )}
                 <p className="px-5 py-3 text-[10px]" style={{ color: "var(--ink-3)" }}>
-                  El tipo sale de la nota de cada aporte (por ejemplo, "cedears", "btc", "spy").
+                  El tipo sale de la nota de cada aporte. Podés cambiar las reglas con el botón "Tipos".
                 </p>
               </div>
             </div>

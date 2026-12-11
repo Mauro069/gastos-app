@@ -112,8 +112,18 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
     await saveUserSettings(next)
   }
 
+  /** null o lista vacía vuelve a los tipos sugeridos. */
+  const updateTiposInversion = async (tipos: { nombre: string; palabras: string[] }[] | null) => {
+    const limpios = (tipos ?? [])
+      .map(t => ({ nombre: t.nombre.trim(), palabras: t.palabras.map(p => p.trim()).filter(Boolean) }))
+      .filter(t => t.nombre)
+    const next = { ...settings, tiposInversion: limpios.length > 0 ? limpios : undefined }
+    setSettings(next)
+    await saveUserSettings(next)
+  }
+
   return (
-    <UserSettingsContext.Provider value={{ settings, updateObjetivoTipo, updateNecesidadConcepto, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
+    <UserSettingsContext.Provider value={{ settings, updateTiposInversion, updateObjetivoTipo, updateNecesidadConcepto, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
       {children}
     </UserSettingsContext.Provider>
   )
