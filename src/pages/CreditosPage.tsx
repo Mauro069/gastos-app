@@ -1,19 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
-import { Loader2, CreditCard } from "lucide-react";
+import { Loader2, CreditCard, Plus, X } from "lucide-react";
 import { AppShell, YearPicker } from "@/components";
-import { fetchTodosLosGastos, fetchUsdRates } from "@/api";
-import { useAuth } from "@/contexts";
-import { useYearParam } from "@/hooks";
+import { fetchTodosLosGastos, fetchUsdRates, createGasto } from "@/api";
+import { useAuth, useUserSettings } from "@/contexts";
+import { useYearParam, useNumericInput } from "@/hooks";
 import { toARS } from "@/utils/currency";
 import { esInversion } from "@/utils/gastos";
 import { planesDeCuotas } from "@/utils/cuotas";
 import { MONTH_FULL, fmt, fmtShort } from "@/components/Promedios/utils";
-import type { UsdRates } from "@/types";
+import type { UsdRates, Concepto } from "@/types";
 
 const card: React.CSSProperties = {
   background: "var(--surface)",
@@ -53,10 +53,13 @@ export default function CreditosPage() {
   });
 
   // Todo lo pagado con tarjeta de crédito, más lo que está en la categoría Créditos
+  const hoy = new Date().toISOString().slice(0, 10);
   const delCredito = useMemo(
     () => todos.filter((g) => !esInversion(g) && (g.forma === "Credito" || g.concepto === "Creditos")),
     [todos],
   );
+  // Lo ya pagado (las cuotas con fecha futura se muestran como "que vienen")
+  const pagados = useMemo(() => delCredito.filter((g) => g.fecha <= hoy), [delCredito, hoy]);
 
   const planes = useMemo(() => planesDeCuotas(delCredito, (g) => toARS(g, usdRates)), [delCredito, usdRates]);
   const activos = planes.filter((p) => !p.terminado);
@@ -66,11 +69,9 @@ export default function CreditosPage() {
   const proximos = useMemo(() => {
     const porMes = new Map<string, number>();
     for (const p of activos) {
-      const [y, m] = p.ultimaFecha.split("-").map(Number);
-      for (let k = 1; k <= p.restantes; k++) {
-        const d = new Date(y, m - 1 + k, 1);
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        porMes.set(key, (porMes.get(key) ?? 0) + p.montoCuota);
+      for (const c of p.futuras) {
+        const key = c.fecha.slice(0, 7);
+        porMes.set(key, (porMes.get(key) ?? 0) + c.monto);
       }
     }
     return [...porMes.entries()].sort().map(([key, total]) => {
@@ -82,7 +83,7 @@ export default function CreditosPage() {
   // Pagos con tarjeta por mes del año elegido
   const porMes = useMemo(() => {
     const filas = MONTH_FULL.map((name, idx) => ({ name, idx, cuotas: 0, intereses: 0, otros: 0, total: 0, n: 0 }));
-    for (const g of delCredito) {
+    for (const g of pagados) {
       const d = new Date(g.fecha + "T12:00:00");
       if (d.getFullYear() !== selectedYear) continue;
       const f = filas[d.getMonth()];
@@ -95,12 +96,13 @@ export default function CreditosPage() {
       f.n += 1;
     }
     return filas;
-  }, [delCredito, usdRates, selectedYear]);
+  }, [pagados, usdRates, selectedYear]);
 
   const totalAno = porMes.reduce((a, f) => a + f.total, 0);
   const interesesAno = porMes.reduce((a, f) => a + f.intereses, 0);
   const faltaPagarTotal = activos.reduce((a, p) => a + p.faltaPagar, 0);
   const cuotasMesActual = activos.reduce((a, p) => a + p.montoCuota, 0);
+  const [modalAbierto, setModalAbierto] = useState(false);
 
   if (authLoading) {
     return (
@@ -129,6 +131,14 @@ export default function CreditosPage() {
         <CreditCard className="w-4 h-4 hidden sm:block" style={{ color: "var(--accent)" }} />
         <h1 className="text-sm font-semibold hidden sm:block" style={{ color: "var(--ink)" }}>Créditos</h1>
         <div className="flex-1" />
+        <button
+          onClick={() => setModalAbierto(true)}
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+          style={{ background: "var(--accent)", color: "var(--accent-ink)", border: "none", cursor: "pointer" }}
+        >
+          <Plus size={14} strokeWidth={2.5} />
+          <span>Compra en cuotas</span>
+        </button>
         <YearPicker year={selectedYear} onChange={setYear} />
       </header>
 
@@ -252,6 +262,130 @@ export default function CreditosPage() {
           </div>
         )}
       </main>
+      {modalAbierto && <CuotasModal onClose={() => setModalAbierto(false)} />}
     </AppShell>
+  );
+}
+
+// ── Modal: nueva compra en cuotas ─────────────────────────────────────────────
+
+const sumarMeses = (fecha: string, k: number) => {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const f = new Date(y, m - 1 + k, 1);
+  const dia = Math.min(d, new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate());
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+};
+
+function CuotasModal({ onClose }: { onClose: () => void }) {
+  const { settings } = useUserSettings();
+  const queryClient = useQueryClient();
+  const conceptos = settings.conceptos.filter((c) => c !== "Inversiones");
+  const [nombre, setNombre] = useState("");
+  const [concepto, setConcepto] = useState<string>(conceptos.includes("Otros") ? "Otros" : conceptos[0] ?? "Otros");
+  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
+  const [cuotas, setCuotas] = useState(3);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const monto = useNumericInput("");
+  const montoCuota = typeof monto.numericValue === "number" ? monto.numericValue : 0;
+  const n = Math.min(Math.max(Math.floor(cuotas) || 0, 0), 60);
+
+  const inputStyle: React.CSSProperties = {
+    background: "var(--surface-alt)", border: "1px solid var(--line)", color: "var(--ink)",
+    borderRadius: 8, padding: "8px 10px", fontSize: 14, width: "100%",
+  };
+  const label: React.CSSProperties = { color: "var(--ink-3)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4, display: "block" };
+
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nombre.trim()) { setError("Poné qué compraste"); return; }
+    if (!montoCuota || montoCuota <= 0) { setError("Poné el monto de cada cuota"); return; }
+    if (n < 2) { setError("Tienen que ser al menos 2 cuotas"); return; }
+    setGuardando(true);
+    setError("");
+    try {
+      for (let i = 0; i < n; i++) {
+        await createGasto({
+          fecha: sumarMeses(fecha, i),
+          cantidad: montoCuota,
+          forma: "Credito",
+          concepto: concepto as Concepto,
+          nota: `Cuota ${i + 1}/${n} | ${nombre.trim()}`,
+          moneda: "ARS",
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: ["gastos"] });
+      onClose();
+    } catch {
+      setError("Hubo un error al guardar. Revisá en Gastos qué cuotas se llegaron a crear antes de reintentar.");
+      await queryClient.invalidateQueries({ queryKey: ["gastos"] });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 backdrop-blur-sm z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.7)" }}>
+      <form
+        onSubmit={guardar}
+        className="w-full max-w-md shadow-2xl rounded-2xl"
+        style={{ background: "var(--surface)", border: "1px solid var(--line)" }}
+      >
+        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--line)" }}>
+          <h2 className="text-sm font-semibold" style={{ color: "var(--ink)" }}>Compra en cuotas</h2>
+          <button type="button" onClick={onClose} style={{ color: "var(--ink-3)", background: "none", border: "none", cursor: "pointer" }}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <div>
+            <label style={label}>Qué compraste</label>
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Zapatillas" style={inputStyle} autoFocus />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label style={label}>Monto de cada cuota</label>
+              <input ref={monto.inputRef} value={monto.display} onChange={monto.onChange} inputMode="decimal" placeholder="$ 0" style={inputStyle} />
+            </div>
+            <div>
+              <label style={label}>Cantidad de cuotas</label>
+              <input type="number" min={2} max={60} value={cuotas} onChange={(e) => setCuotas(Number(e.target.value))} style={inputStyle} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label style={label}>Fecha de la 1ª cuota</label>
+              <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} style={inputStyle} />
+            </div>
+            <div>
+              <label style={label}>Categoría</label>
+              <select value={concepto} onChange={(e) => setConcepto(e.target.value)} style={inputStyle}>
+                {conceptos.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+          {n >= 2 && montoCuota > 0 && (
+            <p className="text-xs" style={{ color: "var(--ink-3)" }}>
+              Se cargan {n} gastos con la forma "Credito": del {fechaCorta(fecha)} al {fechaCorta(sumarMeses(fecha, n - 1))}, por un total de {fmt(montoCuota * n)}.
+              Las cuotas futuras aparecen en Gastos del mes que les toca.
+            </p>
+          )}
+          {error && <p className="text-xs" style={{ color: "var(--negative)" }}>{error}</p>}
+        </div>
+        <div className="flex justify-end gap-2 px-5 py-4" style={{ borderTop: "1px solid var(--line)" }}>
+          <button type="button" onClick={onClose} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: "var(--ink-3)", background: "none", border: "none", cursor: "pointer" }}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={guardando}
+            className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+            style={{ background: "var(--accent)", color: "var(--accent-ink)", border: "none", cursor: "pointer", opacity: guardando ? 0.6 : 1 }}
+          >
+            {guardando ? "Guardando…" : "Cargar cuotas"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
