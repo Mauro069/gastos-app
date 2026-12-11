@@ -9,6 +9,7 @@ export type Forma =
 
 export type Concepto =
   | 'Creditos'
+  | 'Suscripciones'
   | 'Fijos'
   | 'Comida'
   | 'Regalos'

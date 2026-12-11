@@ -18,6 +18,7 @@ export const FORMAS = ['Lemon', 'Credito', 'Wise', 'Uala', 'Mercado Pago', 'Efec
 
 export const CONCEPTOS = [
   'Creditos',
+  'Suscripciones',
   'Fijos',
   'Comida',
   'Regalos',
@@ -35,6 +36,7 @@ export const CONCEPTOS = [
 
 export const CONCEPTO_COLORS: Record<Concepto, string> = {
   Creditos: '#3B82F6',
+  Suscripciones: '#14B8A6',
   Fijos: '#1D4ED8',
   Comida: '#22C55E',
   Regalos: '#A855F7',
@@ -72,6 +74,7 @@ export const FORMA_BG: Record<Forma, string> = {
 
 export const CONCEPTO_BG: Record<Concepto, string> = {
   Creditos: 'bg-blue-600 text-white',
+  Suscripciones: 'bg-teal-600 text-white',
   Fijos: 'bg-blue-900 text-white',
   Comida: 'bg-green-600 text-white',
   Regalos: 'bg-purple-600 text-white',

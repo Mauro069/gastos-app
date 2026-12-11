@@ -34,6 +34,7 @@ export const NECESIDAD_SUGERIDA: NecesidadMap = {
   Ropa: 'prescindible',
   Regalos: 'prescindible',
   Otros: 'prescindible',
+  Suscripciones: 'prescindible',
 }
 
 export function necesidadPorDefecto(concepto: string, map?: NecesidadMap): Necesidad {
