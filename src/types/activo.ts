@@ -5,6 +5,8 @@ export interface ActivoCuenta {
   nombre: string
   tipo: CuentaTipo
   orden: number
+  /** Cuenta que ya no se usa: se oculta pero conserva su historial. */
+  archivada?: boolean
   user_id?: string
   created_at?: string
 }

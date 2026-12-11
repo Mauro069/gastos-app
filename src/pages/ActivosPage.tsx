@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2, Plus, Pencil, Trash2,
-  Wallet, TrendingUp, TrendingDown, Save, X, Settings2, Check,
+  Wallet, TrendingUp, TrendingDown, Save, X, Settings2, Check, Archive, ArchiveRestore,
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -363,21 +363,25 @@ function SnapshotModal({ snapshot, cuentas, defaultRate, onClose, onSave }: Snap
 // ── Cuentas Manager ───────────────────────────────────────────────────────────
 
 function CuentasManager({
-  cuentas, onAdd, onRename, onDelete,
+  cuentas, onAdd, onRename, onDelete, onArchive,
 }: {
   cuentas: ActivoCuenta[];
   onAdd: (nombre: string, tipo: CuentaTipo) => void;
   onRename: (id: string, nombre: string) => void;
   onDelete: (id: string) => void;
+  onArchive: (id: string, archivada: boolean) => void;
 }) {
+  const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   const [addingTipo, setAddingTipo] = useState<CuentaTipo | null>(null);
   const [newNombre, setNewNombre] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameVal, setRenameVal] = useState("");
 
-  const disponibles = cuentas.filter((c) => c.tipo === "disponible");
-  const inversionesUsd = cuentas.filter((c) => c.tipo === "inversion_usd");
-  const inversiones = cuentas.filter((c) => c.tipo === "inversion");
+  const activas = cuentas.filter((c) => !c.archivada);
+  const archivadas = cuentas.filter((c) => c.archivada);
+  const disponibles = activas.filter((c) => c.tipo === "disponible");
+  const inversionesUsd = activas.filter((c) => c.tipo === "inversion_usd");
+  const inversiones = activas.filter((c) => c.tipo === "inversion");
 
   const handleAdd = () => {
     const trimmed = newNombre.trim();
@@ -442,11 +446,12 @@ function CuentasManager({
                   <Pencil className="w-3 h-3" />
                 </button>
                 <button
-                  onClick={() => onDelete(c.id)}
+                  onClick={() => onArchive(c.id, true)}
+                  title="Archivar: se oculta pero conserva su historial"
                   className="opacity-0 group-hover:opacity-100 transition-colors"
                   style={{ color: 'var(--ink-3)', background: 'none', border: 'none', cursor: 'pointer' }}
                 >
-                  <X className="w-3 h-3" />
+                  <Archive className="w-3 h-3" />
                 </button>
               </>
             )}
@@ -510,6 +515,48 @@ function CuentasManager({
       <Section titulo="Dinero disponible" tipo="disponible" items={disponibles} moneda="USD" />
       <Section titulo="Inversiones en USD" tipo="inversion_usd" items={inversionesUsd} moneda="USD" />
       <Section titulo="Inversiones en ARS" tipo="inversion" items={inversiones} moneda="ARS → USD" />
+      {archivadas.length > 0 && (
+        <div>
+          <p className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--ink-3)' }}>
+            Archivadas <span style={{ color: 'var(--line)' }}>(conservan su historial)</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {archivadas.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center gap-1.5 rounded-full px-3 py-1.5"
+                style={{ background: 'var(--surface-alt)', border: '1px dashed var(--line)', opacity: 0.85 }}
+              >
+                <span className="text-xs font-medium" style={{ color: 'var(--ink-3)' }}>{c.nombre}</span>
+                <button
+                  onClick={() => onArchive(c.id, false)}
+                  title="Restaurar"
+                  style={{ color: 'var(--positive)', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  <ArchiveRestore className="w-3.5 h-3.5" />
+                </button>
+                {confirmDelId === c.id ? (
+                  <button
+                    onClick={() => { onDelete(c.id); setConfirmDelId(null); }}
+                    className="text-[10px] font-semibold"
+                    style={{ color: 'var(--negative)', background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    Borrar con historial
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDelId(c.id)}
+                    title="Eliminar para siempre (borra su historial)"
+                    style={{ color: 'var(--ink-3)', background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -546,6 +593,7 @@ export default function ActivosPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSnapshot, setEditingSnapshot] = useState<ActivoSnapshot | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [verArchivadas, setVerArchivadas] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // ── Queries ──────────────────────────────────────────────────────────────
@@ -625,6 +673,9 @@ export default function ActivosPage() {
   const handleRenameCuenta = (id: string, nombre: string) => {
     updateCuentaMut.mutate({ id, data: { nombre } });
   };
+  const handleArchiveCuenta = (id: string, archivada: boolean) => {
+    updateCuentaMut.mutate({ id, data: { archivada } });
+  };
   const handleDeleteCuenta = (id: string) => {
     deleteCuentaMut.mutate(id);
   };
@@ -634,6 +685,11 @@ export default function ActivosPage() {
   const disponibles = useMemo(() => cuentas.filter((c) => c.tipo === "disponible"), [cuentas]);
   const inversionesUsd = useMemo(() => cuentas.filter((c) => c.tipo === "inversion_usd"), [cuentas]);
   const inversiones = useMemo(() => cuentas.filter((c) => c.tipo === "inversion"), [cuentas]);
+  const hayArchivadas = useMemo(() => cuentas.some((c) => c.archivada), [cuentas]);
+  const visible = (c: ActivoCuenta) => verArchivadas || !c.archivada;
+  const colDisp = disponibles.filter(visible);
+  const colInvUsd = inversionesUsd.filter(visible);
+  const colInvArs = inversiones.filter(visible);
   const todasLasInversiones = useMemo(() => [...inversionesUsd, ...inversiones], [inversionesUsd, inversiones]);
 
   const snapshotsComputed = useMemo(() => {
@@ -707,6 +763,21 @@ export default function ActivosPage() {
 
         <div className="flex-1" />
 
+        {hayArchivadas && (
+          <button
+            onClick={() => setVerArchivadas((v) => !v)}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
+            style={{
+              background: verArchivadas ? "var(--surface-alt)" : "var(--surface)",
+              color: verArchivadas ? "var(--ink)" : "var(--ink-3)",
+              border: "1px solid var(--line)",
+              cursor: "pointer",
+            }}
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{verArchivadas ? "Ocultar archivadas" : "Ver archivadas"}</span>
+          </button>
+        )}
         <button
           onClick={() => setShowSettings((v) => !v)}
           className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
@@ -807,6 +878,7 @@ export default function ActivosPage() {
               onAdd={handleAddCuenta}
               onRename={handleRenameCuenta}
               onDelete={handleDeleteCuenta}
+              onArchive={handleArchiveCuenta}
             />
           )}
 
@@ -885,14 +957,14 @@ export default function ActivosPage() {
                         >
                           Fecha
                         </th>
-                        {disponibles.map((c) => (
+                        {colDisp.map((c) => (
                           <th key={c.id} className="text-right px-3 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: 'var(--accent)' }}>{c.nombre}</th>
                         ))}
                         <th className="text-right px-3 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: 'var(--accent)' }}>Disponible</th>
-                        {inversionesUsd.map((c) => (
+                        {colInvUsd.map((c) => (
                           <th key={c.id} className="text-right px-3 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: 'var(--warn)' }}>{c.nombre}</th>
                         ))}
-                        {inversiones.map((c) => (
+                        {colInvArs.map((c) => (
                           <th key={c.id} className="text-right px-3 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: 'var(--warn)' }}>{c.nombre}</th>
                         ))}
                         <th className="text-right px-3 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: 'var(--warn)' }}>Inversiones</th>
@@ -926,7 +998,7 @@ export default function ActivosPage() {
                               {fechaLabel}
                             </td>
 
-                            {disponibles.map((c) => {
+                            {colDisp.map((c) => {
                               const item = snap.activos_items.find((i) => i.cuenta_id === c.id);
                               return (
                                 <td key={c.id} className="px-3 py-3 text-right text-xs num whitespace-nowrap" style={{ color: 'var(--ink-2)' }}>
@@ -939,7 +1011,7 @@ export default function ActivosPage() {
                               {fmtUsd(snap.dispUsd)}
                             </td>
 
-                            {inversionesUsd.map((c) => {
+                            {colInvUsd.map((c) => {
                               const item = snap.activos_items.find((i) => i.cuenta_id === c.id);
                               return (
                                 <td key={c.id} className="px-3 py-3 text-right text-xs num whitespace-nowrap" style={{ color: 'var(--ink-2)' }}>
@@ -948,7 +1020,7 @@ export default function ActivosPage() {
                               );
                             })}
 
-                            {inversiones.map((c) => {
+                            {colInvArs.map((c) => {
                               const item = snap.activos_items.find((i) => i.cuenta_id === c.id);
                               return (
                                 <td key={c.id} className="px-3 py-3 text-right text-xs num whitespace-nowrap" style={{ color: 'var(--ink-2)' }}>
@@ -1039,7 +1111,7 @@ export default function ActivosPage() {
       {modalOpen && (
         <SnapshotModal
           snapshot={editingSnapshot}
-          cuentas={cuentas}
+          cuentas={cuentas.filter((c) => !c.archivada || (editingSnapshot?.activos_items.some((i) => i.cuenta_id === c.id) ?? false))}
           defaultRate={currentRate}
           onClose={() => { setModalOpen(false); setEditingSnapshot(null); }}
           onSave={handleSaveSnapshot}
