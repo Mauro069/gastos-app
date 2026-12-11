@@ -25,6 +25,9 @@ export type Concepto =
 
 export type Moneda = 'ARS' | 'USD'
 
+/** Si el gasto se podía evitar o no. Independiente de `fijo` (si se repite). */
+export type Necesidad = 'necesario' | 'prescindible'
+
 export interface Gasto {
   id: string
   fecha: string
@@ -33,6 +36,7 @@ export interface Gasto {
   concepto: Concepto
   nota?: string
   fijo?: boolean
+  necesidad?: Necesidad | null
   moneda?: Moneda
   user_id?: string
   created_at?: string
@@ -49,5 +53,6 @@ export interface GastoFormState {
   concepto: Concepto
   nota: string
   fijo: boolean
+  necesidad: Necesidad
   moneda: Moneda
 }

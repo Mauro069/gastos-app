@@ -26,6 +26,7 @@ import { useMonthlyGastos } from "@/hooks";
 import { MONTH_FULL, monthKey } from "@/constants";
 import { getChipHex } from "@/utils/chipColor";
 import { toARS } from "@/utils/currency";
+import { esGastoReal, tipoDeGasto, TIPO_GASTO_LABEL, TIPO_GASTO_COLOR, type TipoGasto } from "@/utils/gastos";
 import type { UsdRates } from "@/types";
 
 export { monthKey };
@@ -384,6 +385,20 @@ export default function App() {
   );
 
   const pctFijosDeTotales = totalMes > 0 ? (totalFijosMes / totalMes) * 100 : 0;
+
+  // Desglose del mes por tipo: fijo / necesario / prescindible (sin inversiones)
+  const desgloseTipos = useMemo(() => {
+    const totals: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 };
+    for (const g of gastosDelMes) {
+      if (!esGastoReal(g)) continue;
+      totals[tipoDeGasto(g)] += toARS(g, usdRates);
+    }
+    return (["fijo", "necesario", "prescindible"] as TipoGasto[]).map((tipo) => ({
+      tipo,
+      total: totals[tipo],
+      pct: totalMes > 0 ? (totals[tipo] / totalMes) * 100 : 0,
+    }));
+  }, [gastosDelMes, usdRates, totalMes]);
 
   const delta =
     prevTotalMes > 0 ? ((totalMes - prevTotalMes) / prevTotalMes) * 100 : null;
@@ -756,6 +771,39 @@ export default function App() {
                 </button>
               );
             })()}
+            {/* ── Desglose por tipo de gasto ── */}
+            {totalMes > 0 && (
+              <div
+                className="rounded-xl"
+                style={{ background: "var(--surface)", border: "1px solid var(--line)", padding: "14px 16px" }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <span style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    Tipo de gasto
+                  </span>
+                  <span style={{ fontSize: 11, color: "var(--ink-3)" }}>sin inversiones</span>
+                </div>
+                <div style={{ display: "flex", height: 6, borderRadius: 99, overflow: "hidden", background: "var(--surface-alt)", marginBottom: 12 }}>
+                  {desgloseTipos.map((d) => (
+                    <div key={d.tipo} style={{ width: `${d.pct}%`, background: TIPO_GASTO_COLOR[d.tipo] }} />
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {desgloseTipos.map((d) => (
+                    <div key={d.tipo}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                        <span style={{ width: 7, height: 7, borderRadius: 99, background: TIPO_GASTO_COLOR[d.tipo] }} />
+                        <span style={{ fontSize: 12, color: "var(--ink-2)" }}>{TIPO_GASTO_LABEL[d.tipo]}</span>
+                      </div>
+                      <p className="num" style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)" }}>{fmtArs(d.total)}</p>
+                      <p className="num" style={{ fontSize: 11, color: "var(--ink-3)" }}>
+                        {currentRate ? `${fmtUsd(d.total / currentRate)} · ` : ""}{d.pct.toFixed(0)}%
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* ── Gastos fijos del mes ── */}
             {gastosFijosDelMes.length > 0 && (
               <div

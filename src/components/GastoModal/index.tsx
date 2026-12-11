@@ -4,6 +4,8 @@ import type { GastoModalProps } from "@/types";
 import { useUserSettings } from "@/contexts";
 import { useAsyncSubmit } from "@/hooks";
 import { getChipHex } from "@/utils/chipColor";
+import { necesidadPorDefecto } from "@/utils/gastos";
+import type { Necesidad } from "@/types";
 import CategoriesManagerModal from "../CategoriesManagerModal";
 
 const today = (): string => new Date().toISOString().split("T")[0];
@@ -84,6 +86,9 @@ export default function GastoModal({
   const [nota, setNota] = useState("");
   const [fecha, setFecha] = useState(today());
   const [fijo, setFijo] = useState(false);
+  const [necesidad, setNecesidad] = useState<Necesidad>(necesidadPorDefecto("Salidas"));
+  // Si el usuario eligió la necesidad a mano, no la pisamos al cambiar de categoría
+  const [necesidadManual, setNecesidadManual] = useState(false);
   const [moneda, setMoneda] = useState<"ARS" | "USD">("ARS");
   const [catManager, setCatManager] = useState<"formas" | "conceptos" | null>(null);
 
@@ -96,6 +101,8 @@ export default function GastoModal({
       setNota(gasto.nota ?? "");
       setFecha(gasto.fecha);
       setFijo(gasto.fijo ?? false);
+      setNecesidad(gasto.necesidad ?? necesidadPorDefecto(gasto.concepto));
+      setNecesidadManual(!!gasto.necesidad);
       setMoneda(gasto.moneda ?? "ARS");
     } else {
       setAmountStr("0");
@@ -104,9 +111,16 @@ export default function GastoModal({
       setNota("");
       setFecha(defaultDate || today());
       setFijo(false);
+      setNecesidad(necesidadPorDefecto("Salidas"));
+      setNecesidadManual(false);
       setMoneda("ARS");
     }
   }, [gasto, defaultDate]);
+
+  // Default de necesidad según la categoría elegida
+  useEffect(() => {
+    if (!necesidadManual) setNecesidad(necesidadPorDefecto(concepto));
+  }, [concepto, necesidadManual]);
 
   const press = useCallback((key: string) => {
     setAmountStr((prev) => pressKey(prev, key));
@@ -130,7 +144,7 @@ export default function GastoModal({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [amountStr, forma, concepto, nota, fecha]);
+  }, [amountStr, forma, concepto, nota, fecha, fijo, necesidad, moneda]);
 
   const numericAmount = toNumeric(amountStr);
   const displayAmount = fmtDisplay(amountStr);
@@ -141,7 +155,7 @@ export default function GastoModal({
       return;
     }
     await execute(async () => {
-      await onSave({ fecha, cantidad: numericAmount, forma: forma as never, concepto: concepto as never, nota: nota.trim() || undefined, fijo, moneda });
+      await onSave({ fecha, cantidad: numericAmount, forma: forma as never, concepto: concepto as never, nota: nota.trim() || undefined, fijo, necesidad: concepto === "Inversiones" ? undefined : necesidad, moneda });
       onClose();
     });
   };
@@ -341,6 +355,37 @@ export default function GastoModal({
                   />
                 </div>
               </button>
+
+              {/* Necesidad */}
+              {concepto !== "Inversiones" && (
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest mb-2.5" style={{ color: "var(--ink-3)" }}>¿Lo necesitabas?</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      { value: "necesario", label: "Necesario", hint: "No lo podía evitar" },
+                      { value: "prescindible", label: "Prescindible", hint: "Gusto / se podía evitar" },
+                    ] as const).map((opt) => {
+                      const active = necesidad === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => { setNecesidad(opt.value); setNecesidadManual(true); }}
+                          className="rounded-xl px-3 py-2 text-left transition-all"
+                          style={{
+                            background: active ? "rgba(184,208,107,0.08)" : "var(--surface-alt)",
+                            border: `1px solid ${active ? "var(--accent)" : "var(--line)"}`,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <p className="text-sm font-medium" style={{ color: active ? "var(--accent)" : "var(--ink)" }}>{opt.label}</p>
+                          <p className="text-[11px]" style={{ color: "var(--ink-3)" }}>{opt.hint}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* FORMA DE PAGO */}
               <div>

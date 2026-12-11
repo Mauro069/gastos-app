@@ -27,9 +27,13 @@ import {
   updateIngreso,
   deleteIngreso,
   fetchUsdRates,
+  fetchActivoCuentas,
+  fetchActivoSnapshots,
 } from "@/api";
 import IngresoModal from "@/components/IngresoModal";
 import { toARS } from "@/utils/currency";
+import { esInversion } from "@/utils/gastos";
+import { patrimonioUsd } from "@/utils/patrimonio";
 import { AppShell, YearPicker } from "@/components";
 import { useAuth } from "@/contexts";
 import { useYearParam } from "@/hooks";
@@ -162,6 +166,18 @@ export default function IngresosPage() {
     staleTime: 1000 * 60 * 10,
   });
 
+  const { data: cuentas = [] } = useQuery({
+    queryKey: ["activos_cuentas", user?.id],
+    queryFn: fetchActivoCuentas,
+    enabled: !!user,
+  });
+
+  const { data: snapshots = [] } = useQuery({
+    queryKey: ["activos_snapshots", user?.id],
+    queryFn: fetchActivoSnapshots,
+    enabled: !!user,
+  });
+
   const currentRate = useMemo(() => {
     const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     return getRate(usdRates, key);
@@ -203,17 +219,23 @@ export default function IngresosPage() {
       const rate = getRate(usdRates, mk);
 
       const monthIng = ingresos.filter((i) => new Date(i.fecha + "T12:00:00").getMonth() === idx);
-      const monthGas = gastos.filter((g) => new Date(g.fecha + "T12:00:00").getMonth() === idx);
+      const monthAll = gastos.filter((g) => new Date(g.fecha + "T12:00:00").getMonth() === idx);
+      // Las inversiones no son gasto: la plata sigue siendo tuya, solo cambia de cuenta
+      const monthGas = monthAll.filter((g) => !esInversion(g));
+      const monthInv = monthAll.filter(esInversion);
 
       const ingUsd = monthIng.reduce((a, i) => a + i.monto_usd, 0);
       const ingArs = monthIng.reduce((a, i) => a + i.monto_ars, 0);
       const gasArs = monthGas.reduce((a, g) => a + toARS(g, usdRates), 0);
       const gasUsd = rate && gasArs > 0 ? gasArs / rate : 0;
+      const invArs = monthInv.reduce((a, g) => a + toARS(g, usdRates), 0);
+      const invUsd = rate && invArs > 0 ? invArs / rate : 0;
 
       return {
         name,
         ingUsd, ingArs,
         gasArs, gasUsd,
+        invArs, invUsd,
         restUsd: ingUsd - gasUsd,
         restArs: ingArs - gasArs,
         hasData: ingUsd > 0 || gasArs > 0,
@@ -235,10 +257,43 @@ export default function IngresosPage() {
 
   const totalYearUsd = ingresos.reduce((a, i) => a + i.monto_usd, 0);
   const totalYearArs = ingresos.reduce((a, i) => a + i.monto_ars, 0);
-  const totalGasArs  = gastos.reduce((a, g) => a + toARS(g, usdRates), 0);
+  const totalGasArs  = monthlyData.reduce((a, m) => a + m.gasArs, 0);
   const totalGasUsd  = monthlyData.reduce((a, m) => a + m.gasUsd, 0);
+  const totalInvArs  = monthlyData.reduce((a, m) => a + m.invArs, 0);
+  const totalInvUsd  = monthlyData.reduce((a, m) => a + m.invUsd, 0);
   const restanteUsd  = totalYearUsd - totalGasUsd;
   const restanteArs  = totalYearArs - totalGasArs;
+  const tasaAhorro   = totalYearUsd > 0 ? (restanteUsd / totalYearUsd) * 100 : null;
+
+  // ── Conciliación: lo que te sobró vs. cuánto cambió tu patrimonio ─────────
+  // Usa la última foto de Activos de cada mes. La diferencia es lo que ganaste/perdiste
+  // invirtiendo + lo que no quedó registrado.
+  const conciliacion = useMemo(() => {
+    const sorted = [...snapshots].sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const lastUpTo = (isoDate: string) => {
+      let found: (typeof sorted)[number] | undefined;
+      for (const s of sorted) { if (s.fecha <= isoDate) found = s; else break; }
+      return found;
+    };
+    return monthlyData.map((m, idx) => {
+      const end = new Date(selectedYear, idx + 1, 0);
+      const prevEnd = new Date(selectedYear, idx, 0);
+      const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const snapFin = lastUpTo(iso(end));
+      const snapIni = lastUpTo(iso(prevEnd));
+      const valido = !!snapFin && !!snapIni && snapFin.id !== snapIni.id && m.hasData;
+      const deltaPatrimonio = valido ? patrimonioUsd(snapFin!, cuentas) - patrimonioUsd(snapIni!, cuentas) : 0;
+      return {
+        name: m.name,
+        valido,
+        ahorro: m.restUsd,
+        deltaPatrimonio,
+        diferencia: deltaPatrimonio - m.restUsd,
+      };
+    });
+  }, [snapshots, cuentas, monthlyData, selectedYear]);
+  const conciliacionValida = conciliacion.filter((c) => c.valido);
+  const totalDiferencia = conciliacionValida.reduce((a, c) => a + c.diferencia, 0);
 
   // ── Auth guard ────────────────────────────────────────────────────────────
 
@@ -285,7 +340,7 @@ export default function IngresosPage() {
 
       {/* ── KPI grid ── */}
       <div
-        className="grid grid-cols-3 flex-shrink-0"
+        className="grid grid-cols-2 sm:grid-cols-4 flex-shrink-0"
         style={{ gap: 1, background: "var(--line)", borderBottom: "1px solid var(--line)" }}
       >
         {[
@@ -304,9 +359,18 @@ export default function IngresosPage() {
             subColor: "var(--ink-3)" as const,
           },
           {
-            label: "Restante",
+            label: "Invertido",
+            value: fmtUsd(totalInvUsd),
+            sub: `${fmtArs(totalInvArs)} · no cuenta como gasto`,
+            valueColor: "var(--warn)" as const,
+            subColor: "var(--ink-3)" as const,
+          },
+          {
+            label: "Ahorro (ingresos − gastos)",
             value: `${restanteUsd >= 0 ? "+" : ""}${fmtUsd(restanteUsd)}`,
-            sub: `${restanteArs >= 0 ? "+" : ""}${fmtArs(restanteArs)}`,
+            sub: tasaAhorro !== null
+              ? `${tasaAhorro.toFixed(0)}% de tus ingresos · ${restanteArs >= 0 ? "+" : ""}${fmtArs(restanteArs)}`
+              : `${restanteArs >= 0 ? "+" : ""}${fmtArs(restanteArs)}`,
             valueColor: (restanteUsd >= 0 ? "var(--positive)" : "var(--negative)") as string,
             subColor: "var(--ink-3)" as const,
           },
@@ -423,6 +487,57 @@ export default function IngresosPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* ── Conciliación mensual ── */}
+              {conciliacionValida.length > 0 && (
+                <div
+                  className="rounded-2xl p-4"
+                  style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-3)' }}>
+                      Conciliación — {selectedYear}
+                    </h2>
+                    <span
+                      className="text-xs num font-semibold"
+                      style={{ color: totalDiferencia >= 0 ? 'var(--positive)' : 'var(--negative)' }}
+                    >
+                      {totalDiferencia >= 0 ? "+" : ""}{fmtUsd(totalDiferencia)} sin explicar
+                    </span>
+                  </div>
+                  <p className="text-[11px] mb-3" style={{ color: 'var(--ink-3)' }}>
+                    Ahorro del mes vs. cuánto cambió tu patrimonio (última foto de Activos de cada mes).
+                    La diferencia es rendimiento de inversiones + gastos que no se cargaron.
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr style={{ color: 'var(--ink-3)' }}>
+                          <th className="text-left py-1.5 font-semibold uppercase tracking-wider">Mes</th>
+                          <th className="text-right py-1.5 font-semibold uppercase tracking-wider">Ahorro</th>
+                          <th className="text-right py-1.5 font-semibold uppercase tracking-wider">Δ Patrimonio</th>
+                          <th className="text-right py-1.5 font-semibold uppercase tracking-wider">Diferencia</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {conciliacionValida.map((c) => (
+                          <tr key={c.name} style={{ borderTop: '1px solid var(--line)' }}>
+                            <td className="py-1.5" style={{ color: 'var(--ink-2)' }}>{c.name}</td>
+                            <td className="py-1.5 text-right num" style={{ color: 'var(--ink)' }}>{fmtUsd(c.ahorro)}</td>
+                            <td className="py-1.5 text-right num" style={{ color: 'var(--ink)' }}>{fmtUsd(c.deltaPatrimonio)}</td>
+                            <td
+                              className="py-1.5 text-right num font-semibold"
+                              style={{ color: Math.abs(c.diferencia) < 50 ? 'var(--ink-3)' : c.diferencia >= 0 ? 'var(--positive)' : 'var(--negative)' }}
+                            >
+                              {c.diferencia >= 0 ? "+" : ""}{fmtUsd(c.diferencia)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 

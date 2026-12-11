@@ -11,6 +11,8 @@ export interface CreateGastoData {
   forma: Forma
   concepto: Concepto
   nota?: string
+  fijo?: boolean
+  necesidad?: import('./gasto').Necesidad
   moneda?: import('./gasto').Moneda
 }
 

@@ -10,6 +10,7 @@ import type { UsdRates, PromediosTab } from "@/types";
 import { fmt, fmtUSD, getRateForMonth } from "@/components/Promedios/utils";
 import { toARS } from "@/utils/currency";
 import { MONTH_FULL } from "@/constants";
+import { esInversion } from "@/utils/gastos";
 
 const VALID_TABS: PromediosTab[] = ["resumen", "categorias", "comparacion"];
 
@@ -30,17 +31,21 @@ export default function PromediosPage() {
   const { selectedYear, setYear } = useYearParam();
   const prevYear = selectedYear - 1;
 
-  const { data: gastos = [], isLoading: gastosLoading } = useQuery({
+  const { data: gastosRaw = [], isLoading: gastosLoading } = useQuery({
     queryKey: ["gastos", user?.id, selectedYear],
     queryFn: () => fetchGastosByYear(selectedYear),
     enabled: !!user,
   });
 
-  const { data: prevYearGastos = [], isLoading: prevGastosLoading } = useQuery({
+  const { data: prevYearGastosRaw = [], isLoading: prevGastosLoading } = useQuery({
     queryKey: ["gastos", user?.id, prevYear],
     queryFn: () => fetchGastosByYear(prevYear),
     enabled: !!user,
   });
+
+  // Las inversiones no son gasto: se excluyen de todos los promedios
+  const gastos = useMemo(() => gastosRaw.filter((g) => !esInversion(g)), [gastosRaw]);
+  const prevYearGastos = useMemo(() => prevYearGastosRaw.filter((g) => !esInversion(g)), [prevYearGastosRaw]);
 
   const { data: usdRates = {} as UsdRates, isLoading: ratesLoading } = useQuery({
     queryKey: ["usd_rates", user?.id],

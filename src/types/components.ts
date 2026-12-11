@@ -41,6 +41,7 @@ export interface GastoModalProps {
       concepto: string;
       nota?: string;
       fijo?: boolean;
+      necesidad?: import('./gasto').Necesidad;
       moneda?: import('./gasto').Moneda;
     },
   ) => Promise<void>;
