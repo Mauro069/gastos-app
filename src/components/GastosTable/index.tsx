@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, X, Trash2, Pencil, RefreshCw, Loader2, ChevronDown, Check } from "lucide-react";
+import { Search, X, Trash2, Pencil, RefreshCw, Loader2, ChevronDown, Check, ShieldCheck } from "lucide-react";
 import { getChipHex } from "@/utils/chipColor";
 import { esInversion, necesidadDe } from "@/utils/gastos";
 import { toARS } from "@/utils/currency";
@@ -475,7 +475,7 @@ export default function GastosTable({
         style={{
           color: "var(--ink-3)",
           borderBottom: "1px solid var(--line)",
-          gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 96px",
+          gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 124px",
         }}
       >
         <span>Fecha</span>
@@ -556,7 +556,7 @@ export default function GastosTable({
                       onClick={!demo ? () => toggleRow(g.id) : undefined}
                       className="group grid items-center px-4 py-3 transition-colors"
                       style={{
-                        gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 96px",
+                        gridTemplateColumns: "60px minmax(0,1fr) 150px 140px 120px 110px 124px",
                         borderBottom: "1px solid var(--line)",
                         background: isSelected
                           ? "var(--accent-soft)"
@@ -652,24 +652,17 @@ export default function GastosTable({
                           const nec = necesidadDe(g) === "necesario";
                           const color = nec ? "#60A5FA" : "var(--warn)";
                           return (
-                            <button
-                              onClick={demo ? undefined : () => toggleNecesidad(g)}
-                              disabled={demo || togglingNecId === g.id}
-                              title={nec ? "Marcar como prescindible" : "Marcar como necesario"}
+                            <span
                               className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium"
                               style={{
                                 background: nec ? "rgba(96,165,250,0.10)" : "rgba(224,180,100,0.10)",
                                 color,
                                 border: `1px solid ${nec ? "rgba(96,165,250,0.3)" : "rgba(224,180,100,0.3)"}`,
-                                cursor: demo ? "default" : "pointer",
-                                opacity: togglingNecId === g.id ? 0.5 : 1,
                               }}
                             >
-                              {togglingNecId === g.id
-                                ? <Loader2 size={10} className="animate-spin" />
-                                : <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />}
+                              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
                               {nec ? "Necesario" : "Prescindible"}
-                            </button>
+                            </span>
                           );
                         })()}
                       </div>
@@ -698,6 +691,35 @@ export default function GastosTable({
                       >
                         {!demo && (
                           <>
+                            {!g.fijo && !esInversion(g) && (
+                              <button
+                                onClick={() => toggleNecesidad(g)}
+                                title={necesidadDe(g) === "necesario" ? "Marcar como prescindible" : "Marcar como necesario"}
+                                disabled={togglingNecId === g.id}
+                                className="p-1.5 rounded-lg"
+                                style={{
+                                  background: necesidadDe(g) === "necesario" ? "rgba(96,165,250,0.12)" : "none",
+                                  border: "none",
+                                  cursor: togglingNecId === g.id ? "default" : "pointer",
+                                  color: necesidadDe(g) === "necesario" ? "#60A5FA" : "var(--ink-3)",
+                                }}
+                                onMouseEnter={(e) => {
+                                  if (togglingNecId === g.id) return;
+                                  e.currentTarget.style.color = "#60A5FA";
+                                  e.currentTarget.style.background = "rgba(96,165,250,0.12)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  if (togglingNecId === g.id) return;
+                                  const nec = necesidadDe(g) === "necesario";
+                                  e.currentTarget.style.color = nec ? "#60A5FA" : "var(--ink-3)";
+                                  e.currentTarget.style.background = nec ? "rgba(96,165,250,0.12)" : "none";
+                                }}
+                              >
+                                {togglingNecId === g.id
+                                  ? <Loader2 size={13} className="animate-spin" />
+                                  : <ShieldCheck size={13} />}
+                              </button>
+                            )}
                             <button
                               onClick={() => toggleFijoSingle(g)}
                               title={g.fijo ? "Marcar como variable" : "Marcar como fijo"}
