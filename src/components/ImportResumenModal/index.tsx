@@ -26,6 +26,8 @@ interface Fila {
   incluir: boolean
   repetido: boolean
   esImpuesto: boolean
+  /** Las cuotas se cargan con la fecha de pago: la fecha del consumo es la de la compra original. */
+  esCuota: boolean
 }
 
 const fmtMonto = (n: number, m: Moneda) =>
@@ -51,6 +53,16 @@ function esRepetido(existentes: Gasto[], fecha: string, monto: number, moneda: M
   return existentes.some(
     (g) => (g.moneda ?? 'ARS') === moneda && Math.abs(Number(g.cantidad) - monto) <= tol && g.fecha >= desde && g.fecha <= hasta,
   )
+}
+
+/** Si la misma compra en cuotas ya está cargada con otro nombre (mismo total de cuotas y monto), reutiliza ese nombre. */
+function nombreDePlan(existentes: Gasto[], n: number, total: number, monto: number): string | undefined {
+  const re = /cuota\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*\|\s*(.+)$/i
+  for (const g of existentes) {
+    const m = re.exec(g.nota ?? '')
+    if (m && Number(m[2]) === total && Number(m[1]) !== n && Math.abs(Number(g.cantidad) - monto) <= Math.max(1, monto * 0.005)) return m[3].trim()
+  }
+  return undefined
 }
 
 export default function ImportResumenModal({ existentes, onClose, onImported }: Props) {
@@ -92,7 +104,8 @@ export default function ImportResumenModal({ existentes, onClose, onImported }: 
 
         r.consumos.forEach((c, i) => {
           const base = titulo(c.descripcion)
-          const nota = c.cuota ? `Cuota ${c.cuota.n}/${c.cuota.total} | ${base}` : base
+          const nombreCuota = c.cuota ? nombreDePlan(existentes, c.cuota.n, c.cuota.total, c.monto) ?? base : base
+          const nota = c.cuota ? `Cuota ${c.cuota.n}/${c.cuota.total} | ${nombreCuota}` : base
           const fechaRef = fechaPago
           const rep = esRepetido(existentes, fechaRef, c.monto, c.moneda) || esRepetido(existentes, c.fecha, c.monto, c.moneda)
           todas.push({
@@ -108,6 +121,7 @@ export default function ImportResumenModal({ existentes, onClose, onImported }: 
             incluir: !rep,
             repetido: rep,
             esImpuesto: false,
+            esCuota: !!c.cuota,
           })
         })
         if (r.impuestos > 0) {
@@ -126,6 +140,7 @@ export default function ImportResumenModal({ existentes, onClose, onImported }: 
             incluir: !rep,
             repetido: rep,
             esImpuesto: true,
+            esCuota: false,
           })
         }
       }
@@ -140,7 +155,7 @@ export default function ImportResumenModal({ existentes, onClose, onImported }: 
     }
   }
 
-  const fechaDe = (f: Fila) => (usarFechaPago || f.esImpuesto ? f.fechaPago : f.fechaConsumo)
+  const fechaDe = (f: Fila) => (usarFechaPago || f.esImpuesto || f.esCuota ? f.fechaPago : f.fechaConsumo)
   const seleccionadas = filas.filter((f) => f.incluir)
   const totales = useMemo(() => {
     let ars = 0

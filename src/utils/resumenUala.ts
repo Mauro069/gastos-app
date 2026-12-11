@@ -130,7 +130,12 @@ export function parsearResumen(items: PdfItem[]): ResumenParseado {
       for (const mi of montos) {
         const esUsd = mi.x >= dolaresX - 25
         const desc = lineasDesc[0] ?? ''
-        const cuota = /\bC\.?\s?(\d{1,2})\/(\d{1,2})\b/i.exec(desc) ?? /cuota\s+(\d{1,2})\s*\/\s*(\d{1,2})/i.exec(desc)
+        // Ualá escribe la cuota entre paréntesis, por ejemplo "CAPITAL FEDE ARG(05/06)", en alguna de las líneas
+        const textoCuota = lineasDesc.join(' ')
+        const cuota =
+          /\((\d{1,2})\/(\d{1,2})\)/.exec(textoCuota) ??
+          /\bC\.?\s?(\d{1,2})\/(\d{1,2})\b/i.exec(textoCuota) ??
+          /cuota\s+(\d{1,2})\s*\/\s*(\d{1,2})/i.exec(textoCuota)
         res.consumos.push({
           fecha,
           descripcion: desc,
