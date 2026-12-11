@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts";
 import { useUserSettings } from "@/contexts";
 import { AppShell, GastoModal } from "@/components";
 import { getChipHex } from "@/utils/chipColor";
+import { esInversion, tipoDeGasto, TIPO_GASTO_COLOR, type TipoGasto } from "@/utils/gastos";
 import type { Gasto, UserSettings } from "@/types";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -434,7 +435,7 @@ export default function RangePage() {
   const [search, setSearch] = useState("");
   const [selectedFormas, setSelectedFormas] = useState<Set<string>>(new Set());
   const [selectedConceptos, setSelectedConceptos] = useState<Set<string>>(new Set());
-  const [tipoFilter, setTipoFilter] = useState<"todos" | "fijos" | "variables">("todos");
+  const [tipoFilter, setTipoFilter] = useState<"todos" | TipoGasto>("todos");
   const [collapsedMonths, setCollapsedMonths] = useState<Set<string>>(new Set());
   const [editingGasto, setEditingGasto] = useState<Gasto | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -533,8 +534,7 @@ export default function RangePage() {
     const result = gastos.filter((g) => {
       if (selectedFormas.size > 0 && !selectedFormas.has(g.forma)) return false;
       if (selectedConceptos.size > 0 && !selectedConceptos.has(g.concepto)) return false;
-      if (tipoFilter === "fijos" && !g.fijo) return false;
-      if (tipoFilter === "variables" && g.fijo) return false;
+      if (tipoFilter !== "todos" && (esInversion(g) || tipoDeGasto(g) !== tipoFilter)) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
@@ -583,6 +583,15 @@ export default function RangePage() {
         .reduce((a, g) => a + Number(g.cantidad), 0),
     [filtered],
   );
+
+  const totalPorTipo = useMemo(() => {
+    const t: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 };
+    for (const g of filtered) {
+      if (esInversion(g)) continue;
+      t[tipoDeGasto(g)] += Number(g.cantidad);
+    }
+    return t;
+  }, [filtered]);
 
   const monthTotals = useMemo(() => {
     const map: Record<string, number> = {};
@@ -677,9 +686,9 @@ export default function RangePage() {
             <div className="flex flex-col gap-1">
               <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--ink-3)' }}>Tipo</span>
               <div className="flex items-center rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>
-                {(["todos", "fijos", "variables"] as const).map((opt) => {
+                {(["todos", "fijo", "necesario", "prescindible"] as const).map((opt) => {
                   const active = tipoFilter === opt;
-                  const label = opt === "todos" ? "Todos" : opt === "fijos" ? "🔁 Fijos" : "Variable";
+                  const label = opt === "todos" ? "Todos" : opt === "fijo" ? "Fijos" : opt === "necesario" ? "Necesarios" : "Prescindibles";
                   return (
                     <button
                       key={opt}
@@ -691,7 +700,7 @@ export default function RangePage() {
                         color: active ? 'var(--accent)' : 'var(--ink-2)',
                         border: 'none',
                         cursor: 'pointer',
-                        borderRight: opt !== "variables" ? '1px solid var(--line)' : 'none',
+                        borderRight: opt !== "prescindible" ? '1px solid var(--line)' : 'none',
                       }}
                     >
                       {label}
@@ -827,6 +836,14 @@ export default function RangePage() {
             <div className="ml-auto text-right">
               <p className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--ink-3)' }}>{rangeLabel}</p>
               <p className="text-lg font-bold num" style={{ color: 'var(--ink)' }}>{fmtArs(totalRange)}</p>
+              <div className="flex items-center justify-end gap-3 mt-1">
+                {(["fijo", "necesario", "prescindible"] as TipoGasto[]).map((t) => (
+                  <span key={t} className="num text-[10px] flex items-center gap-1" style={{ color: 'var(--ink-3)' }}>
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: TIPO_GASTO_COLOR[t] }} />
+                    {totalRange > 0 ? Math.round((totalPorTipo[t] / totalRange) * 100) : 0}%
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>

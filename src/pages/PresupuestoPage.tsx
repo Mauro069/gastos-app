@@ -31,6 +31,7 @@ import {
 import { getChipHex } from "@/utils/chipColor"
 import { MONTH_FULL } from "@/constants"
 import { ModalItem, itemFromExisting } from "@/utils/presupuesto"
+import { esGastoReal, tipoDeGasto, TIPO_GASTO_LABEL, TIPO_GASTO_COLOR, OBJETIVO_TIPO_USD, type TipoGasto } from "@/utils/gastos"
 
 import type { Presupuesto } from "@/types"
 
@@ -598,6 +599,17 @@ export default function PresupuestoPage() {
     return { spendByConcepto: map, totalGastadoUsd: total }
   }, [gastos, rate, usdRates])
 
+  // Gasto del mes por tipo (fijo / necesario / prescindible), sin inversiones
+  const gastoPorTipo = useMemo(() => {
+    const divisor = rate || 1
+    const t: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 }
+    for (const g of gastos) {
+      if (!esGastoReal(g)) continue
+      t[tipoDeGasto(g)] += toARS(g, usdRates as Record<string, number>) / divisor
+    }
+    return t
+  }, [gastos, rate, usdRates])
+
   const destinoItems = presupuesto?.presupuesto_items.filter((i) => i.es_destino) ?? []
   const gastoItems = presupuesto?.presupuesto_items.filter((i) => !i.es_destino) ?? []
 
@@ -766,6 +778,46 @@ export default function PresupuestoPage() {
                   {" "}· Gastos en ARS convertidos con este valor
                 </p>
               </div>
+
+              {/* Gasto por tipo vs objetivo */}
+              {(() => {
+                const hoy = new Date()
+                const esMesActual = hoy.getFullYear() === year && hoy.getMonth() === month
+                const diasMes = new Date(year, month + 1, 0).getDate()
+                const factor = esMesActual ? diasMes / Math.max(hoy.getDate(), 1) : 1
+                return (
+                  <div style={card}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px", gap: 12, padding: "10px 16px", borderBottom: "1px solid var(--line)", background: "var(--surface-alt)" }}>
+                      <span style={{ fontSize: 10, color: "var(--ink-2)", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>Por tipo de gasto</span>
+                      <span style={{ fontSize: 10, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em", textAlign: "right" }}>Objetivo</span>
+                      <span style={{ fontSize: 10, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em", textAlign: "right" }}>Real</span>
+                    </div>
+                    {(["fijo", "necesario", "prescindible"] as TipoGasto[]).map((t, idx) => {
+                      const real = gastoPorTipo[t]
+                      const obj = OBJETIVO_TIPO_USD[t]
+                      const over = real > obj
+                      const proyectado = real * factor
+                      return (
+                        <div key={t} style={{ padding: "12px 16px", borderBottom: idx < 2 ? "1px solid var(--line)" : "none" }}>
+                          <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px", gap: 12, alignItems: "center", marginBottom: 8 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <span style={{ width: 7, height: 7, borderRadius: 99, background: TIPO_GASTO_COLOR[t] }} />
+                              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--ink)" }}>{TIPO_GASTO_LABEL[t]}</span>
+                            </div>
+                            <span className="num" style={{ fontSize: 12, color: "var(--ink-3)", textAlign: "right" }}>{fmtUsd(obj)}</span>
+                            <span className="num" style={{ fontSize: 13, fontWeight: 600, textAlign: "right", color: over ? "var(--negative)" : "var(--ink)" }}>{fmtUsd(real)}</span>
+                          </div>
+                          <ProgressBar pct={obj > 0 ? (real / obj) * 100 : 0} />
+                          <p className="num" style={{ fontSize: 10, color: over ? "var(--negative)" : "var(--ink-3)", marginTop: 6 }}>
+                            {over ? `+${fmtUsd(real - obj)} pasado del objetivo` : `${fmtUsd(obj - real)} restante`}
+                            {esMesActual && real > 0 ? ` · a este ritmo cerrás en ${fmtUsd(proyectado)}` : ""}
+                          </p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
 
               {/* Destinos prioritarios (solo con tracking) */}
               {destinosConTracking.length > 0 && (

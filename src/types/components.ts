@@ -54,7 +54,7 @@ export interface ChartsProps {
   prevMonthLabel: string;
 }
 
-export type PromediosTab = 'resumen' | 'categorias' | 'comparacion';
+export type PromediosTab = 'resumen' | 'categorias' | 'tipo' | 'comparacion';
 
 export interface PromediosProps {
   gastos: Gasto[];

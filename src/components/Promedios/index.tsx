@@ -15,6 +15,7 @@ import { BarTooltipMonth, BarTooltipCat } from './Tooltips'
 import Tendencia from './Tendencia'
 import GastosRecurrentes from './GastosRecurrentes'
 import ComparacionAnual from './ComparacionAnual'
+import TipoGastoTab from './TipoGasto'
 
 function CurrencyToggle({ value, onChange }: { value: Currency; onChange: (c: Currency) => void }) {
   return (
@@ -99,6 +100,7 @@ export default function Promedios({
   const TABS: { id: PromediosTab; label: string }[] = [
     { id: 'resumen', label: 'Resumen' },
     { id: 'categorias', label: 'Categorías' },
+    { id: 'tipo', label: 'Tipo de gasto' },
     { id: 'comparacion', label: 'Comparación' },
   ]
 
@@ -313,6 +315,16 @@ export default function Promedios({
             currency={currency}
           />
         </div>
+      )}
+
+      {/* ── Tab: Tipo de gasto ── */}
+      {activeTab === 'tipo' && (
+        <TipoGastoTab
+          gastosAno={gastosAno}
+          selectedYear={selectedYear}
+          usdRates={usdRates}
+          currency={currency}
+        />
       )}
 
       {/* ── Tab: Comparación ── */}

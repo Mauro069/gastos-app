@@ -12,7 +12,7 @@ import { toARS } from "@/utils/currency";
 import { MONTH_FULL } from "@/constants";
 import { esInversion } from "@/utils/gastos";
 
-const VALID_TABS: PromediosTab[] = ["resumen", "categorias", "comparacion"];
+const VALID_TABS: PromediosTab[] = ["resumen", "categorias", "tipo", "comparacion"];
 
 export default function PromediosPage() {
   const { user, loading: authLoading } = useAuth();
