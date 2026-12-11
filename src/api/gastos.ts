@@ -90,3 +90,22 @@ export async function fetchAportesInversion(): Promise<Gasto[]> {
   if (error) throw error;
   return (data || []) as Gasto[];
 }
+
+/** Todos los gastos del usuario (histórico), paginando de a 1000 filas. */
+export async function fetchTodosLosGastos(): Promise<Gasto[]> {
+  const PAGE = 1000;
+  const all: Gasto[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("gastos")
+      .select("*")
+      .order("fecha", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    const rows = (data || []) as Gasto[];
+    all.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return all;
+}

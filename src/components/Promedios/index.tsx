@@ -4,18 +4,17 @@ import {
   CartesianGrid, Tooltip, Cell, ReferenceLine,
 } from 'recharts'
 import type { PromediosProps, PromediosTab } from '@/types'
-import { useUserSettings } from '@/contexts'
-import { getChipHex } from '@/utils/chipColor'
 import { toARS } from '@/utils/currency'
 import {
   MONTH_FULL, fmt, fmtShort, fmtUSD, fmtShortUSD, getRateForMonth,
 } from './utils'
 import type { Currency } from './utils'
-import { BarTooltipMonth, BarTooltipCat } from './Tooltips'
+import { BarTooltipMonth } from './Tooltips'
 import Tendencia from './Tendencia'
 import GastosRecurrentes from './GastosRecurrentes'
 import ComparacionAnual from './ComparacionAnual'
 import TipoGastoTab from './TipoGasto'
+import CategoriasTab from './Categorias'
 
 function CurrencyToggle({ value, onChange }: { value: Currency; onChange: (c: Currency) => void }) {
   return (
@@ -52,7 +51,6 @@ export default function Promedios({
   activeTab,
   onTabChange,
 }: PromediosProps) {
-  const { settings } = useUserSettings()
   const [currency, setCurrency] = useState<Currency>('ARS')
   const isUSD = currency === 'USD'
   const formatter = isUSD ? fmtUSD : fmt
@@ -74,22 +72,6 @@ export default function Promedios({
       return { name, short: name.slice(0, 3), total, totalUsd, count: items.length, rate, hasCustomRate }
     })
   }, [gastosAno, usdRates, selectedYear])
-
-  const catData = useMemo(() => {
-    return settings.conceptos
-      .map(c => {
-        const items = gastosAno.filter(g => g.concepto === c)
-        const total = items.reduce((a, g) => a + toARS(g, usdRates), 0)
-        const totalUsd = items.reduce((a, g) => {
-          const monthIdx = new Date(g.fecha + 'T12:00:00').getMonth()
-          const rate = getRateForMonth(usdRates, selectedYear, monthIdx)
-          return a + toARS(g, usdRates) / (rate > 0 ? rate : 1)
-        }, 0)
-        return { name: c, total, totalUsd, count: items.length }
-      })
-      .filter(d => d.total > 0)
-      .sort((a, b) => b.total - a.total)
-  }, [gastosAno, settings.conceptos, usdRates, selectedYear])
 
   const totalAno = gastosAno.reduce((a, g) => a + toARS(g, usdRates), 0)
   const totalAnoUSD = monthlyData.reduce((a, m) => a + m.totalUsd, 0)
@@ -242,71 +224,7 @@ export default function Promedios({
       {/* ── Tab: Categorías ── */}
       {activeTab === 'categorias' && (
         <div className="space-y-4">
-          {catData.length > 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-              {/* List */}
-              <div style={card}>
-                <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
-                  <h3 className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--ink-3)' }}>
-                    Categorías {selectedYear}
-                  </h3>
-                </div>
-                {catData.map(d => {
-                  const color = getChipHex(d.name, 'concepto', settings)
-                  return (
-                    <div
-                      key={d.name}
-                      className="flex items-center gap-3 px-5 py-3 transition-colors"
-                      style={{ borderBottom: '1px solid var(--line)' }}
-                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-alt)')}
-                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                    >
-                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
-                      <span className="text-sm flex-1 truncate" style={{ color: 'var(--ink-2)' }}>{d.name}</span>
-                      <span className="num text-sm font-semibold" style={{ color: 'var(--ink)' }}>
-                        {isUSD ? fmtUSD(d.totalUsd) : fmt(d.total)}
-                      </span>
-                    </div>
-                  )
-                })}
-                <div className="flex items-center justify-between px-5 py-3" style={{ background: 'var(--surface-alt)' }}>
-                  <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--ink-3)' }}>Total</span>
-                  <span className="num text-sm font-bold" style={{ color: 'var(--accent)' }}>
-                    {isUSD ? fmtUSD(totalAnoUSD) : fmt(totalAno)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Bar chart */}
-              <div className="lg:col-span-2" style={card}>
-                <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
-                  <h3 className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--ink-3)' }}>
-                    Por categoría {selectedYear}
-                  </h3>
-                </div>
-                <div className="px-4 pt-4 pb-2" style={{ height: 300 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={catData} margin={{ top: 5, right: 10, left: 10, bottom: 50 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
-                      <XAxis dataKey="name" tick={{ fill: 'var(--ink-3)', fontSize: 10 }} angle={-35} textAnchor="end" interval={0} height={65} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: 'var(--ink-3)', fontSize: 10 }} tickFormatter={shortFmt} width={68} axisLine={false} tickLine={false} />
-                      <Tooltip content={<BarTooltipCat formatter={formatter} />} cursor={{ fill: 'var(--surface-alt)' }} />
-                      <Bar dataKey={isUSD ? 'totalUsd' : 'total'} radius={[4, 4, 0, 0]}>
-                        {catData.map(d => (
-                          <Cell key={d.name} fill={getChipHex(d.name, 'concepto', settings)} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="py-16 text-center" style={{ color: 'var(--ink-3)' }}>
-              <p className="text-sm">Sin datos de categorías para {selectedYear}</p>
-            </div>
-          )}
+          <CategoriasTab selectedYear={selectedYear} usdRates={usdRates} currency={currency} />
           <GastosRecurrentes
             gastosAno={gastosAno}
             allGastos={gastos}
