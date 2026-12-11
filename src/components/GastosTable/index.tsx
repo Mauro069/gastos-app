@@ -595,18 +595,6 @@ export default function GastosTable({
                         >
                           {g.nota || "—"}
                         </span>
-                        {g.fijo && (
-                          <span
-                            className="flex-shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider"
-                            style={{
-                              background: "rgba(184,208,107,0.12)",
-                              color: "var(--accent)",
-                              border: "1px solid rgba(184,208,107,0.3)",
-                            }}
-                          >
-                            Fijo
-                          </span>
-                        )}
                       </div>
 
                       {/* Concepto — muted tag using category color */}
@@ -648,7 +636,16 @@ export default function GastosTable({
                       {/* Tipo: necesario / prescindible (click para cambiar) */}
                       <div className="hidden sm:flex items-center min-w-0" onClick={(e) => e.stopPropagation()}>
                         {g.fijo ? (
-                          <span className="text-xs" style={{ color: "var(--ink-3)" }}>Fijo</span>
+                          <span
+                            className="text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider"
+                            style={{
+                              background: "rgba(184,208,107,0.12)",
+                              color: "var(--accent)",
+                              border: "1px solid rgba(184,208,107,0.3)",
+                            }}
+                          >
+                            Fijo
+                          </span>
                         ) : esInversion(g) ? (
                           <span className="text-xs" style={{ color: "var(--ink-3)" }}>Inversión</span>
                         ) : (() => {
