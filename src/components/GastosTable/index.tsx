@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, X, Trash2, Pencil, RefreshCw, Loader2, ChevronDown, Check, ShieldCheck } from "lucide-react";
 import { getChipHex } from "@/utils/chipColor";
-import { esInversion, necesidadDe } from "@/utils/gastos";
+import { esInversion, necesidadDe, tipoDeGasto, TIPO_GASTO_LABEL, type TipoGasto } from "@/utils/gastos";
 import { toARS } from "@/utils/currency";
 import GastoModal from "../GastoModal";
 import {
@@ -64,6 +64,8 @@ export default function GastosTable({
   const [search, setSearch] = useState("");
   const [filterFormas, setFilterFormas] = useSetQueryParam("formas");
   const [filterConceptos, setFilterConceptos] = useSetQueryParam("conceptos");
+  const [filterTipos, setFilterTipos] = useSetQueryParam("tipos");
+  const tipoOptions = (["fijo", "necesario", "prescindible"] as TipoGasto[]).map((t) => TIPO_GASTO_LABEL[t]);
   const validSorts = ["fecha", "monto_desc", "monto_asc"] as const;
   const rawSort = new URLSearchParams(window.location.search).get("sort") ?? "fecha";
   const [sortBy, _setSortBy] = useState<"fecha" | "monto_desc" | "monto_asc">(
@@ -203,6 +205,10 @@ export default function GastosTable({
       result = result.filter((g) => filterFormas.has(g.forma));
     if (filterConceptos.size > 0)
       result = result.filter((g) => filterConceptos.has(g.concepto));
+    if (filterTipos.size > 0)
+      result = result.filter(
+        (g) => !esInversion(g) && filterTipos.has(TIPO_GASTO_LABEL[tipoDeGasto(g)]),
+      );
     if (sortBy === "monto_desc") {
       return result.sort((a, b) => Number(b.cantidad) - Number(a.cantidad));
     }
@@ -214,10 +220,10 @@ export default function GastosTable({
         b.fecha.localeCompare(a.fecha) ||
         Number(b.cantidad) - Number(a.cantidad),
     );
-  }, [gastos, search, filterFormas, filterConceptos, sortBy]);
+  }, [gastos, search, filterFormas, filterConceptos, filterTipos, sortBy]);
 
   const hasFilters =
-    search || filterFormas.size > 0 || filterConceptos.size > 0;
+    search || filterFormas.size > 0 || filterConceptos.size > 0 || filterTipos.size > 0;
 
   const selectedTotal = filtered
     .filter((g) => selectedIds.has(g.id))
@@ -294,6 +300,12 @@ export default function GastosTable({
           options={settings.conceptos}
           selected={filterConceptos}
           onChange={setFilterConceptos}
+        />
+        <MultiSelectFilter
+          placeholder="Tipo"
+          options={tipoOptions}
+          selected={filterTipos}
+          onChange={setFilterTipos}
         />
 
         {/* Sort selector */}
