@@ -78,3 +78,15 @@ export async function setFijoManyGastos(ids: string[], fijo: boolean): Promise<{
   if (error) throw error;
   return { ok: true };
 }
+
+/** Todos los aportes a inversiones (concepto "Inversiones"), de todos los años. */
+export async function fetchAportesInversion(): Promise<Gasto[]> {
+  const { data, error } = await supabase
+    .from("gastos")
+    .select("*")
+    .eq("concepto", "Inversiones")
+    .order("fecha", { ascending: false });
+
+  if (error) throw error;
+  return (data || []) as Gasto[];
+}

@@ -36,6 +36,7 @@ export async function getUserSettings(): Promise<UserSettings> {
       s.necesidadPorConcepto && typeof s.necesidadPorConcepto === "object"
         ? s.necesidadPorConcepto
         : undefined,
+    tiposInversion: Array.isArray(s.tiposInversion) ? s.tiposInversion : undefined,
     objetivosTipo:
       s.objetivosTipo && typeof s.objetivosTipo === "object"
         ? s.objetivosTipo

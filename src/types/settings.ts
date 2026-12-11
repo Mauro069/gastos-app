@@ -6,6 +6,8 @@ export interface UserSettings {
   /** Objetivo mensual en USD por tipo de gasto. Cada usuario define los suyos. */
   /** Necesario o prescindible por concepto. Lo que no esté acá usa un valor sugerido. */
   necesidadPorConcepto?: Record<string, 'necesario' | 'prescindible'>
+  /** Tipos de inversión y las palabras de la nota que los identifican. */
+  tiposInversion?: { nombre: string; palabras: string[] }[]
   objetivosTipo?: Partial<Record<'fijo' | 'necesario' | 'prescindible', number>>
 }
 
