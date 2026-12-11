@@ -52,7 +52,9 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
 
   const renameConcepto = async (oldName: string, newName: string) => {
     await bulkRenameGastoField('concepto', oldName, newName)
-    const next = { ...settings, conceptos: settings.conceptos.map(c => c === oldName ? newName : c) }
+    const nec = { ...(settings.necesidadPorConcepto ?? {}) }
+    if (nec[oldName]) { nec[newName] = nec[oldName]; delete nec[oldName] }
+    const next = { ...settings, conceptos: settings.conceptos.map(c => c === oldName ? newName : c), necesidadPorConcepto: nec }
     setSettings(next)
     await saveUserSettings(next)
     queryClient.invalidateQueries({ queryKey: ['gastos'] })
@@ -66,7 +68,9 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
   }
 
   const deleteConcepto = async (name: string) => {
-    const next = { ...settings, conceptos: settings.conceptos.filter(c => c !== name) }
+    const nec = { ...(settings.necesidadPorConcepto ?? {}) }
+    delete nec[name]
+    const next = { ...settings, conceptos: settings.conceptos.filter(c => c !== name), necesidadPorConcepto: nec }
     setSettings(next)
     await saveUserSettings(next)
     // gastos with this concepto become orphaned — intentional
@@ -84,6 +88,18 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
     await saveUserSettings(next)
   }
 
+  const updateNecesidadConcepto = async (
+    concepto: string,
+    necesidad: 'necesario' | 'prescindible',
+  ) => {
+    const next = {
+      ...settings,
+      necesidadPorConcepto: { ...(settings.necesidadPorConcepto ?? {}), [concepto]: necesidad },
+    }
+    setSettings(next)
+    await saveUserSettings(next)
+  }
+
   const updateObjetivoTipo = async (
     tipo: 'fijo' | 'necesario' | 'prescindible',
     usd: number | null,
@@ -97,7 +113,7 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
   }
 
   return (
-    <UserSettingsContext.Provider value={{ settings, updateObjetivoTipo, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
+    <UserSettingsContext.Provider value={{ settings, updateObjetivoTipo, updateNecesidadConcepto, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
       {children}
     </UserSettingsContext.Provider>
   )

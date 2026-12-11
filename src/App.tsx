@@ -382,7 +382,7 @@ export default function App() {
     for (const g of gastosDelMes) {
       if (!esGastoReal(g)) continue;
       const ars = toARS(g, usdRates);
-      const tipo = tipoDeGasto(g);
+      const tipo = tipoDeGasto(g, settings.necesidadPorConcepto);
       totals[tipo] += ars;
       items[tipo].push({ g, ars });
     }
@@ -392,7 +392,7 @@ export default function App() {
       pct: totalMes > 0 ? (totals[tipo] / totalMes) * 100 : 0,
       items: items[tipo].sort((a, b) => b.ars - a.ars),
     }));
-  }, [gastosDelMes, usdRates, totalMes]);
+  }, [gastosDelMes, usdRates, totalMes, settings.necesidadPorConcepto]);
 
   const delta =
     prevTotalMes > 0 ? ((totalMes - prevTotalMes) / prevTotalMes) * 100 : null;

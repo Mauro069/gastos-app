@@ -32,6 +32,10 @@ export async function getUserSettings(): Promise<UserSettings> {
       Array.isArray(s.conceptos) && s.conceptos.length > 0
         ? s.conceptos
         : DEFAULT_SETTINGS.conceptos,
+    necesidadPorConcepto:
+      s.necesidadPorConcepto && typeof s.necesidadPorConcepto === "object"
+        ? s.necesidadPorConcepto
+        : undefined,
     objetivosTipo:
       s.objetivosTipo && typeof s.objetivosTipo === "object"
         ? s.objetivosTipo

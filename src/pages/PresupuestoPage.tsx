@@ -651,10 +651,10 @@ export default function PresupuestoPage() {
     const t: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 }
     for (const g of gastos) {
       if (!esGastoReal(g)) continue
-      t[tipoDeGasto(g)] += toARS(g, usdRates as Record<string, number>) / divisor
+      t[tipoDeGasto(g, settings.necesidadPorConcepto)] += toARS(g, usdRates as Record<string, number>) / divisor
     }
     return t
-  }, [gastos, rate, usdRates])
+  }, [gastos, rate, usdRates, settings.necesidadPorConcepto])
 
   const destinoItems = presupuesto?.presupuesto_items.filter((i) => i.es_destino) ?? []
   const gastoItems = presupuesto?.presupuesto_items.filter((i) => !i.es_destino) ?? []

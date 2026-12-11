@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X, Plus, CreditCard, Tag } from 'lucide-react'
 import { useUserSettings } from '@/contexts'
 import { getChipHex, getChipStyle } from '@/utils/chipColor'
+import { necesidadPorDefecto } from '@/utils/gastos'
 import Chip from './Chip'
 import AddChipInput from './AddChipInput'
 
@@ -22,6 +23,7 @@ export default function CategoriesManagerModal({
     updateConceptos,
     updateFormaColor,
     updateConceptoColor,
+    updateNecesidadConcepto,
   } = useUserSettings()
 
   const [addingForma, setAddingForma] = useState(false)
@@ -133,6 +135,45 @@ export default function CategoriesManagerModal({
                   <Plus className="w-3 h-3" />
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Tipo de cada concepto */}
+          <div className="space-y-3 rounded-xl p-4">
+            <h3 className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
+              ¿Necesario o prescindible?
+            </h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Es el valor inicial de cada gasto nuevo según su concepto. Después podés
+              cambiarlo gasto por gasto.
+            </p>
+            <div className="space-y-1.5">
+              {settings.conceptos.map(c => {
+                const actual = necesidadPorDefecto(c, settings.necesidadPorConcepto)
+                return (
+                  <div key={c} className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-gray-300 truncate">{c}</span>
+                    <div className="flex rounded-lg overflow-hidden border border-gray-700 flex-shrink-0">
+                      {(['necesario', 'prescindible'] as const).map(opt => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => actual !== opt && updateNecesidadConcepto(c, opt)}
+                          className={`px-3 py-1 text-xs font-medium transition-colors ${
+                            actual === opt
+                              ? opt === 'necesario'
+                                ? 'bg-blue-500/20 text-blue-300'
+                                : 'bg-amber-500/20 text-amber-300'
+                              : 'bg-gray-800 text-gray-500 hover:text-gray-300'
+                          }`}
+                        >
+                          {opt === 'necesario' ? 'Necesario' : 'Prescindible'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 

@@ -129,7 +129,7 @@ export default function GastosTable({
     if (togglingNecId) return;
     setTogglingNecId(g.id);
     try {
-      const actual = necesidadDe(g);
+      const actual = necesidadDe(g, settings.necesidadPorConcepto);
       await updateGasto(g.id, { ...g, necesidad: actual === "necesario" ? "prescindible" : "necesario" });
       queryClient.invalidateQueries({ queryKey });
     } finally {
@@ -207,7 +207,7 @@ export default function GastosTable({
       result = result.filter((g) => filterConceptos.has(g.concepto));
     if (filterTipos.size > 0)
       result = result.filter(
-        (g) => !esInversion(g) && filterTipos.has(TIPO_GASTO_LABEL[tipoDeGasto(g)]),
+        (g) => !esInversion(g) && filterTipos.has(TIPO_GASTO_LABEL[tipoDeGasto(g, settings.necesidadPorConcepto)]),
       );
     if (sortBy === "monto_desc") {
       return result.sort((a, b) => Number(b.cantidad) - Number(a.cantidad));
@@ -661,7 +661,7 @@ export default function GastosTable({
                         ) : esInversion(g) ? (
                           <span className="text-xs" style={{ color: "var(--ink-3)" }}>Inversión</span>
                         ) : (() => {
-                          const nec = necesidadDe(g) === "necesario";
+                          const nec = necesidadDe(g, settings.necesidadPorConcepto) === "necesario";
                           const color = nec ? "#60A5FA" : "var(--warn)";
                           return (
                             <span
@@ -706,14 +706,14 @@ export default function GastosTable({
                             {!g.fijo && !esInversion(g) && (
                               <button
                                 onClick={() => toggleNecesidad(g)}
-                                title={necesidadDe(g) === "necesario" ? "Marcar como prescindible" : "Marcar como necesario"}
+                                title={necesidadDe(g, settings.necesidadPorConcepto) === "necesario" ? "Marcar como prescindible" : "Marcar como necesario"}
                                 disabled={togglingNecId === g.id}
                                 className="p-1.5 rounded-lg"
                                 style={{
-                                  background: necesidadDe(g) === "necesario" ? "rgba(96,165,250,0.12)" : "none",
+                                  background: necesidadDe(g, settings.necesidadPorConcepto) === "necesario" ? "rgba(96,165,250,0.12)" : "none",
                                   border: "none",
                                   cursor: togglingNecId === g.id ? "default" : "pointer",
-                                  color: necesidadDe(g) === "necesario" ? "#60A5FA" : "var(--ink-3)",
+                                  color: necesidadDe(g, settings.necesidadPorConcepto) === "necesario" ? "#60A5FA" : "var(--ink-3)",
                                 }}
                                 onMouseEnter={(e) => {
                                   if (togglingNecId === g.id) return;
@@ -722,7 +722,7 @@ export default function GastosTable({
                                 }}
                                 onMouseLeave={(e) => {
                                   if (togglingNecId === g.id) return;
-                                  const nec = necesidadDe(g) === "necesario";
+                                  const nec = necesidadDe(g, settings.necesidadPorConcepto) === "necesario";
                                   e.currentTarget.style.color = nec ? "#60A5FA" : "var(--ink-3)";
                                   e.currentTarget.style.background = nec ? "rgba(96,165,250,0.12)" : "none";
                                 }}

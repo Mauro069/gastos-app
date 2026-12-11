@@ -86,7 +86,7 @@ export default function GastoModal({
   const [nota, setNota] = useState("");
   const [fecha, setFecha] = useState(today());
   const [fijo, setFijo] = useState(false);
-  const [necesidad, setNecesidad] = useState<Necesidad>(necesidadPorDefecto("Salidas"));
+  const [necesidad, setNecesidad] = useState<Necesidad>(necesidadPorDefecto("Salidas", settings.necesidadPorConcepto));
   // Si el usuario eligió la necesidad a mano, no la pisamos al cambiar de categoría
   const [necesidadManual, setNecesidadManual] = useState(false);
   const [moneda, setMoneda] = useState<"ARS" | "USD">("ARS");
@@ -101,7 +101,7 @@ export default function GastoModal({
       setNota(gasto.nota ?? "");
       setFecha(gasto.fecha);
       setFijo(gasto.fijo ?? false);
-      setNecesidad(gasto.necesidad ?? necesidadPorDefecto(gasto.concepto));
+      setNecesidad(gasto.necesidad ?? necesidadPorDefecto(gasto.concepto, settings.necesidadPorConcepto));
       setNecesidadManual(!!gasto.necesidad);
       setMoneda(gasto.moneda ?? "ARS");
     } else {
@@ -111,7 +111,7 @@ export default function GastoModal({
       setNota("");
       setFecha(defaultDate || today());
       setFijo(false);
-      setNecesidad(necesidadPorDefecto("Salidas"));
+      setNecesidad(necesidadPorDefecto("Salidas", settings.necesidadPorConcepto));
       setNecesidadManual(false);
       setMoneda("ARS");
     }
@@ -119,7 +119,7 @@ export default function GastoModal({
 
   // Default de necesidad según la categoría elegida
   useEffect(() => {
-    if (!necesidadManual) setNecesidad(necesidadPorDefecto(concepto));
+    if (!necesidadManual) setNecesidad(necesidadPorDefecto(concepto, settings.necesidadPorConcepto));
   }, [concepto, necesidadManual]);
 
   const press = useCallback((key: string) => {

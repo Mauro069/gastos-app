@@ -4,6 +4,7 @@ import {
   CartesianGrid, Tooltip, Legend,
 } from 'recharts'
 import type { Gasto, UsdRates } from '@/types'
+import { useUserSettings } from '@/contexts'
 import { toARS } from '@/utils/currency'
 import { tipoDeGasto, TIPO_GASTO_LABEL, TIPO_GASTO_COLOR, type TipoGasto } from '@/utils/gastos'
 import { MONTH_FULL, fmt, fmtShort, fmtUSD, fmtShortUSD, getRateForMonth } from './utils'
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export default function TipoGastoTab({ gastosAno, selectedYear, usdRates, currency }: Props) {
+  const { settings } = useUserSettings()
   const isUSD = currency === 'USD'
   const money = isUSD ? fmtUSD : fmt
   const short = isUSD ? fmtShortUSD : fmtShort
@@ -40,7 +42,7 @@ export default function TipoGastoTab({ gastosAno, selectedYear, usdRates, curren
     const cat: Record<string, number> = {}
     const prescindibles: { g: Gasto; v: number }[] = []
     for (const g of gastosAno) {
-      const t = tipoDeGasto(g)
+      const t = tipoDeGasto(g, settings.necesidadPorConcepto)
       const v = valor(g)
       const m = meses[new Date(g.fecha + 'T12:00:00').getMonth()]
       m[t] += v
@@ -58,7 +60,7 @@ export default function TipoGastoTab({ gastosAno, selectedYear, usdRates, curren
       topPrescindibles: prescindibles.sort((a, b) => b.v - a.v).slice(0, 10),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gastosAno, usdRates, isUSD, selectedYear])
+  }, [gastosAno, usdRates, isUSD, selectedYear, settings.necesidadPorConcepto])
 
   const totalAno = TIPOS.reduce((a, t) => a + totales[t], 0)
   const mesesConDatos = meses.filter((m) => m.total > 0).length

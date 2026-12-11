@@ -10,11 +10,14 @@ export const esInversion = (g: Pick<Gasto, 'concepto'>): boolean =>
 /** Gasto "real": plata que sale y no vuelve. */
 export const esGastoReal = (g: Pick<Gasto, 'concepto'>): boolean => !esInversion(g)
 
+/** Clasificación de necesidad por concepto: lo que el usuario definió en su configuración. */
+export type NecesidadMap = Record<string, Necesidad>
+
 /**
- * Necesidad por defecto según la categoría. Se usa cuando el gasto no tiene
- * `necesidad` cargada y como valor inicial al crear un gasto nuevo.
+ * Valores iniciales sugeridos para conceptos comunes. Se usan solo mientras el
+ * usuario no definió el suyo (settings.necesidadPorConcepto) para ese concepto.
  */
-const NECESIDAD_POR_CONCEPTO: Record<string, Necesidad> = {
+export const NECESIDAD_SUGERIDA: NecesidadMap = {
   Casa: 'necesario',
   Salud: 'necesario',
   Transporte: 'necesario',
@@ -33,22 +36,26 @@ const NECESIDAD_POR_CONCEPTO: Record<string, Necesidad> = {
   Otros: 'prescindible',
 }
 
-export function necesidadPorDefecto(concepto: string): Necesidad {
-  if (NECESIDAD_POR_CONCEPTO[concepto]) return NECESIDAD_POR_CONCEPTO[concepto]
-  if (concepto.toLowerCase().startsWith('viaje')) return 'prescindible'
-  return 'prescindible'
+export function necesidadPorDefecto(concepto: string, map?: NecesidadMap): Necesidad {
+  return map?.[concepto] ?? NECESIDAD_SUGERIDA[concepto] ?? 'prescindible'
 }
 
-export function necesidadDe(g: Pick<Gasto, 'concepto' | 'necesidad'>): Necesidad {
-  return g.necesidad ?? necesidadPorDefecto(g.concepto)
+export function necesidadDe(
+  g: Pick<Gasto, 'concepto' | 'necesidad'>,
+  map?: NecesidadMap,
+): Necesidad {
+  return g.necesidad ?? necesidadPorDefecto(g.concepto, map)
 }
 
 export type TipoGasto = 'fijo' | 'necesario' | 'prescindible'
 
 /** Fijo tiene prioridad: si se repite todos los meses cuenta como fijo. */
-export function tipoDeGasto(g: Pick<Gasto, 'concepto' | 'necesidad' | 'fijo'>): TipoGasto {
+export function tipoDeGasto(
+  g: Pick<Gasto, 'concepto' | 'necesidad' | 'fijo'>,
+  map?: NecesidadMap,
+): TipoGasto {
   if (g.fijo) return 'fijo'
-  return necesidadDe(g)
+  return necesidadDe(g, map)
 }
 
 export const TIPO_GASTO_LABEL: Record<TipoGasto, string> = {

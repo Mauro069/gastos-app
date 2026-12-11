@@ -534,7 +534,7 @@ export default function RangePage() {
     const result = gastos.filter((g) => {
       if (selectedFormas.size > 0 && !selectedFormas.has(g.forma)) return false;
       if (selectedConceptos.size > 0 && !selectedConceptos.has(g.concepto)) return false;
-      if (tipoFilter !== "todos" && (esInversion(g) || tipoDeGasto(g) !== tipoFilter)) return false;
+      if (tipoFilter !== "todos" && (esInversion(g) || tipoDeGasto(g, settings.necesidadPorConcepto) !== tipoFilter)) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
@@ -549,7 +549,7 @@ export default function RangePage() {
     if (sortBy === "monto_desc") return [...result].sort((a, b) => Number(b.cantidad) - Number(a.cantidad));
     if (sortBy === "monto_asc") return [...result].sort((a, b) => Number(a.cantidad) - Number(b.cantidad));
     return result;
-  }, [gastos, search, selectedFormas, selectedConceptos, tipoFilter, sortBy]);
+  }, [gastos, search, selectedFormas, selectedConceptos, tipoFilter, sortBy, settings.necesidadPorConcepto]);
 
   // ── Group by month → day ──────────────────────────────────────────────────
   const byMonth = useMemo(() => {
@@ -588,10 +588,10 @@ export default function RangePage() {
     const t: Record<TipoGasto, number> = { fijo: 0, necesario: 0, prescindible: 0 };
     for (const g of filtered) {
       if (esInversion(g)) continue;
-      t[tipoDeGasto(g)] += Number(g.cantidad);
+      t[tipoDeGasto(g, settings.necesidadPorConcepto)] += Number(g.cantidad);
     }
     return t;
-  }, [filtered]);
+  }, [filtered, settings.necesidadPorConcepto]);
 
   const monthTotals = useMemo(() => {
     const map: Record<string, number> = {};

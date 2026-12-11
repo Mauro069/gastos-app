@@ -4,6 +4,8 @@ export interface UserSettings {
   formaColors?: Record<string, string>    // hex e.g. "#3B82F6"
   conceptoColors?: Record<string, string> // hex e.g. "#22C55E"
   /** Objetivo mensual en USD por tipo de gasto. Cada usuario define los suyos. */
+  /** Necesario o prescindible por concepto. Lo que no esté acá usa un valor sugerido. */
+  necesidadPorConcepto?: Record<string, 'necesario' | 'prescindible'>
   objetivosTipo?: Partial<Record<'fijo' | 'necesario' | 'prescindible', number>>
 }
 
@@ -17,6 +19,7 @@ export interface UserSettingsContextValue {
   deleteConcepto: (name: string) => Promise<void>
   updateFormaColor: (name: string, color: string) => Promise<void>
   updateConceptoColor: (name: string, color: string) => Promise<void>
+  updateNecesidadConcepto: (concepto: string, necesidad: 'necesario' | 'prescindible') => Promise<void>
   updateObjetivoTipo: (tipo: 'fijo' | 'necesario' | 'prescindible', usd: number | null) => Promise<void>
   loading: boolean
 }
