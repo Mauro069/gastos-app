@@ -31,7 +31,7 @@ import {
 import { getChipHex } from "@/utils/chipColor"
 import { MONTH_FULL } from "@/constants"
 import { ModalItem, itemFromExisting } from "@/utils/presupuesto"
-import { esGastoReal, tipoDeGasto, TIPO_GASTO_LABEL, TIPO_GASTO_COLOR, OBJETIVO_TIPO_USD, type TipoGasto } from "@/utils/gastos"
+import { esGastoReal, tipoDeGasto, TIPO_GASTO_LABEL, TIPO_GASTO_COLOR, type TipoGasto } from "@/utils/gastos"
 
 import type { Presupuesto } from "@/types"
 
@@ -93,6 +93,52 @@ const card: React.CSSProperties = {
 }
 
 // ── Progress Bar ──────────────────────────────────────────────────────────────
+
+/** Objetivo editable en el lugar: click para cambiarlo, Enter o salir del campo para guardar. */
+function ObjetivoEditable({ value, onSave }: { value?: number; onSave: (v: number | null) => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  const commit = async () => {
+    setEditing(false)
+    const n = draft.trim() === "" ? null : Number(draft.replace(",", "."))
+    if (n === (value ?? null) || (n !== null && !Number.isFinite(n))) return
+    setSaving(true)
+    try { await onSave(n) } finally { setSaving(false) }
+  }
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        type="number"
+        min={0}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+          if (e.key === "Escape") setEditing(false)
+        }}
+        placeholder="USD"
+        className="num"
+        style={{ width: 80, textAlign: "right", fontSize: 12, background: "var(--surface-alt)", border: "1px solid var(--accent)", borderRadius: 6, padding: "3px 6px", color: "var(--ink)", outline: "none" }}
+      />
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => { setDraft(value ? String(value) : ""); setEditing(true) }}
+      title="Editar objetivo"
+      className="num"
+      style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, textAlign: "right", color: value ? "var(--ink-3)" : "var(--accent)", opacity: saving ? 0.5 : 1, padding: 0, textDecoration: value ? "underline dotted" : "none" }}
+    >
+      {value ? fmtUsd(value) : "Definir"}
+    </button>
+  )
+}
 
 function ProgressBar({ pct }: { pct: number }) {
   const clamped = Math.min(pct, 100)
@@ -554,7 +600,7 @@ export default function PresupuestoPage() {
 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { settings } = useUserSettings()
+  const { settings, updateObjetivoTipo } = useUserSettings()
 
   // Navigate to historial with category filters pre-applied for this month
   function goToHistorialWithCats(cats: string[]) {
@@ -794,8 +840,8 @@ export default function PresupuestoPage() {
                     </div>
                     {(["fijo", "necesario", "prescindible"] as TipoGasto[]).map((t, idx) => {
                       const real = gastoPorTipo[t]
-                      const obj = OBJETIVO_TIPO_USD[t]
-                      const over = real > obj
+                      const obj = settings.objetivosTipo?.[t] ?? 0
+                      const over = obj > 0 && real > obj
                       const proyectado = real * factor
                       return (
                         <div key={t} style={{ padding: "12px 16px", borderBottom: idx < 2 ? "1px solid var(--line)" : "none" }}>
@@ -804,14 +850,24 @@ export default function PresupuestoPage() {
                               <span style={{ width: 7, height: 7, borderRadius: 99, background: TIPO_GASTO_COLOR[t] }} />
                               <span style={{ fontSize: 13, fontWeight: 500, color: "var(--ink)" }}>{TIPO_GASTO_LABEL[t]}</span>
                             </div>
-                            <span className="num" style={{ fontSize: 12, color: "var(--ink-3)", textAlign: "right" }}>{fmtUsd(obj)}</span>
+                            <div style={{ textAlign: "right" }}>
+                              <ObjetivoEditable value={obj || undefined} onSave={(v) => updateObjetivoTipo(t, v)} />
+                            </div>
                             <span className="num" style={{ fontSize: 13, fontWeight: 600, textAlign: "right", color: over ? "var(--negative)" : "var(--ink)" }}>{fmtUsd(real)}</span>
                           </div>
-                          <ProgressBar pct={obj > 0 ? (real / obj) * 100 : 0} />
-                          <p className="num" style={{ fontSize: 10, color: over ? "var(--negative)" : "var(--ink-3)", marginTop: 6 }}>
-                            {over ? `+${fmtUsd(real - obj)} pasado del objetivo` : `${fmtUsd(obj - real)} restante`}
-                            {esMesActual && real > 0 ? ` · a este ritmo cerrás en ${fmtUsd(proyectado)}` : ""}
-                          </p>
+                          {obj > 0 ? (
+                            <>
+                              <ProgressBar pct={(real / obj) * 100} />
+                              <p className="num" style={{ fontSize: 10, color: over ? "var(--negative)" : "var(--ink-3)", marginTop: 6 }}>
+                                {over ? `+${fmtUsd(real - obj)} pasado del objetivo` : `${fmtUsd(obj - real)} restante`}
+                                {esMesActual && real > 0 ? ` · a este ritmo cerrás en ${fmtUsd(proyectado)}` : ""}
+                              </p>
+                            </>
+                          ) : (
+                            <p style={{ fontSize: 10, color: "var(--ink-3)", marginTop: 2 }}>
+                              Definí un objetivo mensual en USD para seguir este tipo de gasto.
+                            </p>
+                          )}
                         </div>
                       )
                     })}

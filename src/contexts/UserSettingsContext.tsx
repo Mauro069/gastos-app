@@ -84,8 +84,20 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
     await saveUserSettings(next)
   }
 
+  const updateObjetivoTipo = async (
+    tipo: 'fijo' | 'necesario' | 'prescindible',
+    usd: number | null,
+  ) => {
+    const objetivos = { ...(settings.objetivosTipo ?? {}) }
+    if (usd === null || !Number.isFinite(usd) || usd <= 0) delete objetivos[tipo]
+    else objetivos[tipo] = Math.round(usd)
+    const next = { ...settings, objetivosTipo: objetivos }
+    setSettings(next)
+    await saveUserSettings(next)
+  }
+
   return (
-    <UserSettingsContext.Provider value={{ settings, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
+    <UserSettingsContext.Provider value={{ settings, updateObjetivoTipo, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
       {children}
     </UserSettingsContext.Provider>
   )

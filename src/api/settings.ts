@@ -32,6 +32,10 @@ export async function getUserSettings(): Promise<UserSettings> {
       Array.isArray(s.conceptos) && s.conceptos.length > 0
         ? s.conceptos
         : DEFAULT_SETTINGS.conceptos,
+    objetivosTipo:
+      s.objetivosTipo && typeof s.objetivosTipo === "object"
+        ? s.objetivosTipo
+        : undefined,
   };
 }
 

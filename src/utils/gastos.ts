@@ -63,9 +63,3 @@ export const TIPO_GASTO_COLOR: Record<TipoGasto, string> = {
   prescindible: 'var(--warn)',
 }
 
-/** Objetivo mensual por tipo en USD (el "mes ideal"): 300 fijos, 250 necesarios, 250 prescindibles. */
-export const OBJETIVO_TIPO_USD: Record<TipoGasto, number> = {
-  fijo: 300,
-  necesario: 250,
-  prescindible: 250,
-}
