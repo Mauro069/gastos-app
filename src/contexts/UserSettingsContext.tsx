@@ -122,8 +122,14 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
     await saveUserSettings(next)
   }
 
+  const updateMapeoComercios = async (entradas: Record<string, string>) => {
+    const next = { ...settings, mapeoComercios: { ...(settings.mapeoComercios ?? {}), ...entradas } }
+    setSettings(next)
+    await saveUserSettings(next)
+  }
+
   return (
-    <UserSettingsContext.Provider value={{ settings, updateTiposInversion, updateObjetivoTipo, updateNecesidadConcepto, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
+    <UserSettingsContext.Provider value={{ settings, updateTiposInversion, updateMapeoComercios, updateObjetivoTipo, updateNecesidadConcepto, updateFormas, updateConceptos, renameForma, renameConcepto, deleteForma, deleteConcepto, updateFormaColor, updateConceptoColor, loading }}>
       {children}
     </UserSettingsContext.Provider>
   )

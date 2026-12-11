@@ -7,6 +7,8 @@ export interface UserSettings {
   /** Necesario o prescindible por concepto. Lo que no esté acá usa un valor sugerido. */
   necesidadPorConcepto?: Record<string, 'necesario' | 'prescindible'>
   /** Tipos de inversión y las palabras de la nota que los identifican. */
+  /** Categoría que se sugiere para cada comercio de los resúmenes de tarjeta importados. */
+  mapeoComercios?: Record<string, string>
   tiposInversion?: { nombre: string; palabras: string[] }[]
   objetivosTipo?: Partial<Record<'fijo' | 'necesario' | 'prescindible', number>>
 }
@@ -24,5 +26,6 @@ export interface UserSettingsContextValue {
   updateNecesidadConcepto: (concepto: string, necesidad: 'necesario' | 'prescindible') => Promise<void>
   updateObjetivoTipo: (tipo: 'fijo' | 'necesario' | 'prescindible', usd: number | null) => Promise<void>
   updateTiposInversion: (tipos: { nombre: string; palabras: string[] }[] | null) => Promise<void>
+  updateMapeoComercios: (entradas: Record<string, string>) => Promise<void>
   loading: boolean
 }

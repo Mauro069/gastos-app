@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
-import { Loader2, CreditCard, Plus, X } from "lucide-react";
+import { Loader2, CreditCard, Plus, X, FileUp } from "lucide-react";
+import ImportResumenModal from "@/components/ImportResumenModal";
 import { AppShell, YearPicker } from "@/components";
 import { fetchTodosLosGastos, fetchUsdRates, createGasto } from "@/api";
 import { useAuth, useUserSettings } from "@/contexts";
@@ -103,6 +104,8 @@ export default function CreditosPage() {
   const faltaPagarTotal = activos.reduce((a, p) => a + p.faltaPagar, 0);
   const cuotasMesActual = activos.reduce((a, p) => a + p.montoCuota, 0);
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [importAbierto, setImportAbierto] = useState(false);
+  const queryClient = useQueryClient();
 
   if (authLoading) {
     return (
@@ -131,6 +134,14 @@ export default function CreditosPage() {
         <CreditCard className="w-4 h-4 hidden sm:block" style={{ color: "var(--accent)" }} />
         <h1 className="text-sm font-semibold hidden sm:block" style={{ color: "var(--ink)" }}>Créditos</h1>
         <div className="flex-1" />
+        <button
+          onClick={() => setImportAbierto(true)}
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
+          style={{ background: "var(--surface)", color: "var(--ink-2)", border: "1px solid var(--line)", cursor: "pointer" }}
+        >
+          <FileUp size={14} />
+          <span className="hidden sm:inline">Importar resumen</span>
+        </button>
         <button
           onClick={() => setModalAbierto(true)}
           className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
@@ -262,6 +273,13 @@ export default function CreditosPage() {
           </div>
         )}
       </main>
+      {importAbierto && (
+        <ImportResumenModal
+          existentes={todos}
+          onClose={() => setImportAbierto(false)}
+          onImported={() => queryClient.invalidateQueries({ queryKey: ["gastos"] })}
+        />
+      )}
       {modalAbierto && <CuotasModal onClose={() => setModalAbierto(false)} />}
     </AppShell>
   );

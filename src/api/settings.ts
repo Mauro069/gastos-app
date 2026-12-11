@@ -37,6 +37,10 @@ export async function getUserSettings(): Promise<UserSettings> {
         ? s.necesidadPorConcepto
         : undefined,
     tiposInversion: Array.isArray(s.tiposInversion) ? s.tiposInversion : undefined,
+    mapeoComercios:
+      s.mapeoComercios && typeof s.mapeoComercios === "object"
+        ? s.mapeoComercios
+        : undefined,
     objetivosTipo:
       s.objetivosTipo && typeof s.objetivosTipo === "object"
         ? s.objetivosTipo
