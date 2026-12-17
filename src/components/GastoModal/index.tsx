@@ -5,10 +5,13 @@ import { useUserSettings } from "@/contexts";
 import { useAsyncSubmit } from "@/hooks";
 import { getChipHex } from "@/utils/chipColor";
 import { necesidadPorDefecto } from "@/utils/gastos";
+import { tiposInversion, tipoDeInversion, TIPO_INVERSION_OTRO } from "@/utils/inversiones";
 import type { Necesidad } from "@/types";
 import CategoriesManagerModal from "../CategoriesManagerModal";
 
 const today = (): string => new Date().toISOString().split("T")[0];
+
+const CONCEPTO_INVERSION = "Inversiones";
 
 // ── Amount helpers ─────────────────────────────────────────────────────────
 
@@ -74,9 +77,11 @@ const NUMPAD: { label: string | React.ReactNode; key: string; span?: number }[][
 export default function GastoModal({
   gasto,
   defaultDate,
+  modo = "gasto",
   onClose,
   onSave,
 }: GastoModalProps) {
+  const soloInversion = modo === "inversion";
   const { settings, updateFormas, updateConceptos } = useUserSettings();
   const { loading, error, setError, execute } = useAsyncSubmit();
 
@@ -107,7 +112,7 @@ export default function GastoModal({
     } else {
       setAmountStr("0");
       setForma("Lemon");
-      setConcepto("Salidas");
+      setConcepto(soloInversion ? CONCEPTO_INVERSION : "Salidas");
       setNota("");
       setFecha(defaultDate || today());
       setFijo(false);
@@ -115,7 +120,7 @@ export default function GastoModal({
       setNecesidadManual(false);
       setMoneda("ARS");
     }
-  }, [gasto, defaultDate]);
+  }, [gasto, defaultDate, soloInversion]);
 
   // Default de necesidad según la categoría elegida
   useEffect(() => {
@@ -149,13 +154,28 @@ export default function GastoModal({
   const numericAmount = toNumeric(amountStr);
   const displayAmount = fmtDisplay(amountStr);
 
+  // ── Inversiones: el tipo se deduce de las palabras de la nota ──────────────
+  const esInversion = soloInversion || concepto === CONCEPTO_INVERSION;
+  const tipos = tiposInversion(settings);
+  const tipoActual = tipoDeInversion({ nota }, tipos);
+  const elegirTipo = (nombre: string) => {
+    const t = tipos.find((x) => x.nombre === nombre);
+    if (!t) return;
+    const palabra = t.palabras.find((p) => p.trim()) ?? t.nombre;
+    // Sacamos la palabra clave que haya puesto otro chip al principio de la nota
+    const claves = tipos.flatMap((x) => x.palabras.filter((p) => p.trim()).slice(0, 1).map((p) => p.toLowerCase()));
+    const [primera, ...resto] = nota.trim().split(/\s+/);
+    const detalle = primera && claves.includes(primera.toLowerCase()) ? resto.join(" ") : nota.trim();
+    setNota(`${palabra} ${detalle}`.trim());
+  };
+
   const handleSubmit = async () => {
     if (!fecha || numericAmount <= 0 || !forma || !concepto) {
       setError("Completá todos los campos obligatorios");
       return;
     }
     await execute(async () => {
-      await onSave({ fecha, cantidad: numericAmount, forma: forma as never, concepto: concepto as never, nota: nota.trim() || undefined, fijo, necesidad: concepto === "Inversiones" ? undefined : necesidad, moneda });
+      await onSave({ fecha, cantidad: numericAmount, forma: forma as never, concepto: concepto as never, nota: nota.trim() || undefined, fijo: esInversion ? false : fijo, necesidad: esInversion ? undefined : necesidad, moneda });
       onClose();
     });
   };
@@ -184,7 +204,9 @@ export default function GastoModal({
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid var(--line)" }}>
             <h2 className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-              {gasto ? "Editar gasto" : "Nuevo gasto"}
+              {esInversion
+                ? gasto ? "Editar aporte" : "Nuevo aporte a inversiones"
+                : gasto ? "Editar gasto" : "Nuevo gasto"}
             </h2>
             <button
               onClick={onClose}
@@ -287,7 +309,7 @@ export default function GastoModal({
                   type="text"
                   value={nota}
                   onChange={(e) => setNota(e.target.value)}
-                  placeholder="Nota (opcional)"
+                  placeholder={esInversion ? "Detalle (ej: SPY, AL30, BTC)" : "Nota (opcional)"}
                   maxLength={200}
                   className="flex-1 rounded-xl px-3 py-2.5 text-sm"
                   style={{
@@ -312,7 +334,41 @@ export default function GastoModal({
                 />
               </div>
 
-              {/* Toggle Fijo */}
+              {/* Tipo de inversión: chips que escriben la palabra clave en la nota */}
+              {esInversion && (
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest mb-2.5" style={{ color: "var(--ink-3)" }}>Tipo de inversión</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {tipos.map((t) => {
+                      const active = tipoActual === t.nombre;
+                      return (
+                        <button
+                          key={t.nombre}
+                          type="button"
+                          onClick={() => elegirTipo(t.nombre)}
+                          className="rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+                          style={{
+                            background: active ? "rgba(184,208,107,0.08)" : "var(--surface-alt)",
+                            border: `1px solid ${active ? "var(--accent)" : "var(--line)"}`,
+                            color: active ? "var(--accent)" : "var(--ink-2)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {t.nombre}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] mt-2" style={{ color: "var(--ink-3)" }}>
+                    Se va a contar como{" "}
+                    <b style={{ color: tipoActual === TIPO_INVERSION_OTRO ? "#E0B464" : "var(--accent)" }}>{tipoActual}</b>
+                    {tipoActual === TIPO_INVERSION_OTRO && " · elegí un tipo o escribí una palabra clave en el detalle"}
+                  </p>
+                </div>
+              )}
+
+              {/* Toggle Fijo (no aplica a inversiones) */}
+              {!esInversion && (
               <button
                 type="button"
                 onClick={() => setFijo((v) => !v)}
@@ -355,9 +411,10 @@ export default function GastoModal({
                   />
                 </div>
               </button>
+              )}
 
               {/* Necesidad */}
-              {concepto !== "Inversiones" && (
+              {!esInversion && (
                 <div>
                   <p className="text-[10px] uppercase tracking-widest mb-2.5" style={{ color: "var(--ink-3)" }}>¿Lo necesitabas?</p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -418,7 +475,8 @@ export default function GastoModal({
                 </div>
               </div>
 
-              {/* CATEGORÍA */}
+              {/* CATEGORÍA (en modo inversión ya está fija) */}
+              {!soloInversion && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest mb-2.5" style={{ color: "var(--ink-3)" }}>Categoría</p>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -448,6 +506,7 @@ export default function GastoModal({
                   })}
                 </div>
               </div>
+              )}
 
               {error && (
                 <p className="text-xs" style={{ color: "var(--negative)" }}>{error}</p>
@@ -472,7 +531,9 @@ export default function GastoModal({
               className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
               style={{ background: "var(--accent)", color: "var(--accent-ink)", border: "none", cursor: numericAmount > 0 ? "pointer" : "default" }}
             >
-              {loading ? "Guardando..." : gasto ? "Actualizar gasto" : "Guardar gasto"}
+              {loading ? "Guardando..." : esInversion
+                ? gasto ? "Actualizar aporte" : "Guardar aporte"
+                : gasto ? "Actualizar gasto" : "Guardar gasto"}
             </button>
           </div>
         </div>

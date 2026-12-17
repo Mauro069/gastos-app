@@ -1,19 +1,19 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, Cell, ReferenceLine,
 } from "recharts";
 import { Loader2, LineChart as LineChartIcon, Settings2, Plus, Trash2, RotateCcw } from "lucide-react";
-import { AppShell, YearPicker } from "@/components";
-import { fetchAportesInversion, fetchActivoCuentas, fetchActivoSnapshots, fetchUsdRates } from "@/api";
+import { AppShell, YearPicker, GastoModal } from "@/components";
+import { fetchAportesInversion, fetchActivoCuentas, fetchActivoSnapshots, fetchUsdRates, createGasto } from "@/api";
 import { useAuth, useUserSettings } from "@/contexts";
 import { useYearParam } from "@/hooks";
 import { toARS } from "@/utils/currency";
 import { tiposInversion, tipoDeInversion, TIPO_INVERSION_OTRO, TIPOS_INVERSION_SUGERIDOS, type TipoInversion } from "@/utils/inversiones";
 import { MONTH_FULL, fmtUSD, fmtShortUSD, getRateForMonth } from "@/components/Promedios/utils";
-import type { UsdRates, ActivoCuenta, ActivoItem } from "@/types";
+import type { UsdRates, ActivoCuenta, ActivoItem, CreateGastoData } from "@/types";
 
 const PALETA = ["#60A5FA", "#B8D06B", "#E0B464", "#C084FC", "#F87171", "#34D399", "#94A3B8"];
 
@@ -50,6 +50,15 @@ export default function InversionesPage() {
   const [borrador, setBorrador] = useState<{ nombre: string; palabras: string }[]>([]);
   const [guardando, setGuardando] = useState(false);
   const { selectedYear, setYear } = useYearParam();
+  const queryClient = useQueryClient();
+  const [nuevoAporte, setNuevoAporte] = useState(false);
+  const crearAporte = useMutation({
+    mutationFn: (data: CreateGastoData) => createGasto(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["aportes_inversion"] });
+      queryClient.invalidateQueries({ queryKey: ["gastos"] });
+    },
+  });
 
   const { data: aportes = [], isLoading: l1 } = useQuery({
     queryKey: ["aportes_inversion", user?.id],
@@ -246,6 +255,13 @@ export default function InversionesPage() {
           <Settings2 className="w-3.5 h-3.5" /> Tipos
         </button>
         <YearPicker year={selectedYear} onChange={setYear} />
+        <button
+          onClick={() => setNuevoAporte(true)}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg"
+          style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
+        >
+          <Plus className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Nuevo aporte</span>
+        </button>
       </header>
 
       <div
@@ -474,6 +490,17 @@ export default function InversionesPage() {
           </div>
         )}
       </main>
+
+      {nuevoAporte && (
+        <GastoModal
+          gasto={null}
+          modo="inversion"
+          onClose={() => setNuevoAporte(false)}
+          onSave={async (data) => {
+            await crearAporte.mutateAsync(data as CreateGastoData);
+          }}
+        />
+      )}
     </AppShell>
   );
 }

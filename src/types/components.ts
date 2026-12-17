@@ -32,6 +32,8 @@ export interface GastoModalProps {
   gasto: Gasto | null;
   defaultDate?: string;
   recentGastos?: Gasto[];
+  /** "inversion": categoría fija en Inversiones, sin toggle de fijo ni selector de categoría */
+  modo?: "gasto" | "inversion";
   onClose: () => void;
   onSave: (
     data: Partial<Gasto> & {
